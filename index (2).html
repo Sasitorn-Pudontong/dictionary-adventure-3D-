@@ -1,0 +1,2554 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>มหัศจรรย์แดนคำศัพท์ พิชิตขุมทรัพย์พจนานุกรม (Dictionary Adventure 3D)</title>
+    <!-- โหลด Tailwind CSS สำหรับจัดหน้าจอและปุ่มที่สวยงาม -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลด Three.js สำหรับสร้างโลกแฟนตาซี 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- โหลดฟอนต์ภาษาไทยที่มีหัวชัดเจน อ่านง่ายสำหรับเด็กประถม -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-display: 'Mali', cursive, sans-serif;
+            --font-body: 'Sarabun', sans-serif;
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: var(--font-body);
+            background-color: #0f172a;
+        }
+        h1, h2, h3, .font-display {
+            font-family: var(--font-display);
+        }
+        #game-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            display: block;
+        }
+        .ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .pointer-auto {
+            pointer-events: auto;
+        }
+        /* สไตล์ปุ่มการ์ตูนนูน 3D */
+        .btn-game {
+            transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 rgba(0,0,0,0.25), 0 10px 20px rgba(0,0,0,0.2);
+        }
+        .btn-game:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.05);
+        }
+        .btn-game:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.25), 0 4px 10px rgba(0,0,0,0.2);
+        }
+        /* เอฟเฟกต์กระจกฝ้าสดใส */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border: 4px solid #ffffff;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+        }
+        /* แอนิเมชันลอยตัว */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
+            50% { transform: scale(1.04); box-shadow: 0 0 25px 8px rgba(250, 204, 21, 0.4); }
+        }
+        .animate-glow {
+            animation: pulseGlow 2s infinite;
+        }
+        /* สกอร์บาร์ที่สวยงาม */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        /* ปุ่มควบคุมเสมือนจริงบนจอ */
+        .dpad-btn {
+            background: rgba(255, 255, 255, 0.85);
+            border: 3px solid #3b82f6;
+            box-shadow: 0 4px 0 #1d4ed8;
+            touch-action: manipulation;
+        }
+        .dpad-btn:active, .dpad-btn.active {
+            background: #dbeafe;
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1d4ed8;
+        }
+        .draggable-card {
+            cursor: grab;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .draggable-card:active {
+            cursor: grabbing;
+        }
+        .draggable-card.dragging {
+            opacity: 0.6;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- แคนวาส 3D หลัก -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- แถบเครื่องมือด้านบนสุด (แสดงตลอดเวลาในทุกหน้าจอ) -->
+    <div class="fixed top-3 right-3 z-50 flex items-center gap-2 pointer-auto">
+        <button onclick="App.navigate('screen-home')" title="กลับหน้าหลัก" class="btn-game bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold px-3 py-2 rounded-2xl border-2 border-white flex items-center gap-1.5 text-sm md:text-base">
+            <span>🏠</span><span class="hidden sm:inline">หน้าหลัก</span>
+        </button>
+        <button onclick="AudioEngine.toggleMute()" id="btn-sound" title="เปิด/ปิดเสียง" class="btn-game bg-sky-500 hover:bg-sky-400 text-white font-bold px-3 py-2 rounded-2xl border-2 border-white flex items-center gap-1.5 text-sm md:text-base">
+            <span id="sound-icon">🔊</span><span class="hidden sm:inline" id="sound-label">เปิดเสียง</span>
+        </button>
+        <button onclick="App.toggleFullscreen()" title="เต็มหน้าจอ" class="btn-game bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-3 py-2 rounded-2xl border-2 border-white flex items-center gap-1.5 text-sm md:text-base">
+            <span>⛶</span><span class="hidden sm:inline">เต็มจอ</span>
+        </button>
+        <button onclick="App.confirmReset()" title="เริ่มเกมใหม่" class="btn-game bg-rose-500 hover:bg-rose-400 text-white font-bold px-3 py-2 rounded-2xl border-2 border-white flex items-center gap-1.5 text-sm md:text-base">
+            <span>🔄</span><span class="hidden sm:inline">เริ่มใหม่</span>
+        </button>
+    </div>
+
+    <!-- ==================== หน้าจอที่ ๑: หน้าแรก (TITLE SCREEN) ==================== -->
+    <div id="screen-home" class="ui-layer items-center justify-center p-4 bg-gradient-to-b from-sky-900/40 via-transparent to-indigo-950/60">
+        <div class="pointer-auto max-w-4xl w-full text-center space-y-6 animate-float">
+            <div class="inline-block bg-amber-400 text-amber-950 font-extrabold px-6 py-2 rounded-full border-4 border-white shadow-lg text-base md:text-xl">
+                📚 สื่อการเรียนรู้ภาษาไทย ชั้นประถมศึกษาปีที่ ๔ • เรื่อง การใช้พจนานุกรม
+            </div>
+            <div class="glass-panel rounded-3xl p-6 md:p-10 bg-white/90">
+                <h1 class="text-3xl sm:text-5xl md:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 via-purple-600 to-pink-600 drop-shadow-sm leading-tight">
+                    มหัศจรรย์แดนคำศัพท์<br>พิชิตขุมทรัพย์พจนานุกรม
+                </h1>
+                <p class="text-slate-600 font-bold text-lg md:text-2xl mt-3">
+                    Dictionary Adventure 3D • ผจญภัย ๕ ดินแดน สะสมกุญแจวิเศษทั้ง ๕ ดอก
+                </p>
+                <div class="mt-8 flex flex-wrap justify-center gap-4">
+                    <button onclick="App.startFlow()" class="btn-game animate-glow bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-2xl md:text-3xl px-10 py-4 rounded-3xl border-4 border-white">
+                        🚀 เริ่มการผจญภัย
+                    </button>
+                    <button onclick="App.navigate('screen-world')" class="btn-game bg-gradient-to-r from-indigo-500 to-blue-600 text-white font-display font-bold text-xl md:text-2xl px-8 py-4 rounded-3xl border-4 border-white">
+                        🗺️ เข้าสู่แผนที่ 3D ทันที
+                    </button>
+                    <button onclick="App.openLeaderboard()" class="btn-game bg-gradient-to-r from-amber-500 to-orange-500 text-white font-display font-bold text-xl md:text-2xl px-8 py-4 rounded-3xl border-4 border-white">
+                        🏆 กระดานคะแนน ๑๐ กลุ่ม
+                    </button>
+                </div>
+            </div>
+            <div class="text-white/90 text-sm md:text-base font-semibold bg-slate-900/60 inline-block px-5 py-2 rounded-full backdrop-blur">
+                💡 รองรับการแข่งขัน ๑๐ กลุ่ม • บันทึกคะแนนอัตโนมัติ • แสดงผลตัวเลขไทย ๐-๙
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าจอที่ ๒: ตั้งชื่อกลุ่มทั้ง ๑๐ กลุ่ม ==================== -->
+    <div id="screen-groups" class="ui-layer hidden items-center justify-center p-4 bg-slate-900/65 backdrop-blur-sm">
+        <div class="pointer-auto glass-panel rounded-3xl max-w-5xl w-full max-h-[88vh] flex flex-col p-5 md:p-7">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-slate-200">
+                <div>
+                    <h2 class="text-2xl md:text-3xl font-bold text-indigo-800">🚩 ตั้งชื่อกลุ่มนักสำรวจ (จำนวน ๑๐ กลุ่ม)</h2>
+                    <p class="text-slate-600 text-sm md:text-base">คลิกที่ช่องชื่อเพื่อแก้ไขชื่อกลุ่ม ระบบจะบันทึกอัตโนมัติและแสดงสีประจำกลุ่ม</p>
+                </div>
+                <div class="bg-indigo-100 text-indigo-800 font-bold px-4 py-2 rounded-2xl text-sm md:text-base">
+                    กำลังเลือก: <span id="setup-active-group-badge" class="underline">กลุ่มที่ ๑</span>
+                </div>
+            </div>
+
+            <div id="groups-setup-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-4 overflow-y-auto pr-2 flex-1">
+                <!-- สร้างรายการกลุ่ม ๑-๑๐ ด้วย JS -->
+            </div>
+
+            <div class="pt-4 border-t-2 border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                <button onclick="App.resetDefaultGroupNames()" class="btn-game bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-5 py-3 rounded-2xl text-base">
+                    คืนค่าชื่อเริ่มต้น (กลุ่มที่ ๑ - ๑๐)
+                </button>
+                <button onclick="App.navigate('screen-character')" class="btn-game bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-display font-bold text-xl px-8 py-3 rounded-2xl border-2 border-white">
+                    ถัดไป: เลือกตัวละคร ➡️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าจอที่ ๓: หน้าเลือกตัวละคร ==================== -->
+    <div id="screen-character" class="ui-layer hidden items-center justify-center p-4 bg-slate-900/40">
+        <div class="pointer-auto glass-panel rounded-3xl max-w-4xl w-full p-6 md:p-8 text-center">
+            <h2 class="text-2xl md:text-4xl font-bold text-indigo-900">🧑‍🎓 เลือกตัวละครนักสำรวจของกลุ่ม</h2>
+            <p class="text-slate-600 text-base md:text-lg mt-1">เลือกนักสำรวจที่จะออกเดินทางพิชิตขุมทรัพย์พจนานุกรมทั้ง ๕ ดินแดน</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 my-6">
+                <!-- การ์ดเด็กชาย -->
+                <div id="char-card-boy" onclick="App.selectCharacter('boy')" class="cursor-pointer rounded-3xl p-5 border-4 border-sky-500 bg-sky-50 hover:bg-sky-100 transition-all shadow-lg flex flex-col items-center">
+                    <div class="w-24 h-24 rounded-full bg-sky-500 text-white flex items-center justify-center text-5xl shadow-md mb-3">👦</div>
+                    <h3 class="text-2xl font-bold text-sky-900">นักสำรวจเด็กชาย (น้องต้นกล้า)</h3>
+                    <p class="text-sky-700 text-sm md:text-base mt-1">ชุดผจญภัยสีฟ้าสดใส พร้อมหมวกนักสำรวจผู้กล้าหาญ</p>
+                    <span id="char-badge-boy" class="mt-3 bg-sky-600 text-white font-bold px-4 py-1 rounded-full text-sm">✓ เลือกอยู่</span>
+                </div>
+
+                <!-- การ์ดเด็กหญิง -->
+                <div id="char-card-girl" onclick="App.selectCharacter('girl')" class="cursor-pointer rounded-3xl p-5 border-4 border-slate-300 bg-pink-50/70 hover:bg-pink-100 transition-all shadow-lg flex flex-col items-center">
+                    <div class="w-24 h-24 rounded-full bg-pink-500 text-white flex items-center justify-center text-5xl shadow-md mb-3">👧</div>
+                    <h3 class="text-2xl font-bold text-pink-900">นักสำรวจเด็กหญิง (น้องใบบัว)</h3>
+                    <p class="text-pink-700 text-sm md:text-base mt-1">ชุดผจญภัยสีชมพูแสนน่ารัก ผู้รอบรู้เรื่องคำศัพท์ไทย</p>
+                    <span id="char-badge-girl" class="mt-3 bg-slate-300 text-slate-700 font-bold px-4 py-1 rounded-full text-sm">คลิกเพื่อเลือก</span>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-3 pt-2">
+                <button onclick="App.navigate('screen-groups')" class="btn-game bg-slate-200 text-slate-800 font-bold px-6 py-3 rounded-2xl text-lg">
+                    ⬅️ ย้อนกลับ
+                </button>
+                <button onclick="App.navigate('screen-rules')" class="btn-game bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-xl px-8 py-3 rounded-2xl border-2 border-white">
+                    ถัดไป: กติกาการเล่น ➡️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าจอที่ ๔: หน้าอธิบายกติกาการเล่น ==================== -->
+    <div id="screen-rules" class="ui-layer hidden items-center justify-center p-4 bg-slate-900/65 backdrop-blur-sm">
+        <div class="pointer-auto glass-panel rounded-3xl max-w-4xl w-full max-h-[88vh] overflow-y-auto p-6 md:p-8">
+            <h2 class="text-2xl md:text-4xl font-bold text-center text-indigo-900">📜 กติกาและภารกิจพิชิตขุมทรัพย์พจนานุกรม</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-6 text-slate-800">
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4">
+                    <h3 class="font-bold text-xl text-amber-800 mb-2">🗝️ ภารกิจหลัก ๕ ดินแดน</h3>
+                    <ul class="space-y-1.5 text-base">
+                        <li>• เดินทางไปยังด่านทั้ง ๕ แห่ง และพูดคุยกับ <b>ผู้พิทักษ์ประจำด่าน</b></li>
+                        <li>• ตอบคำถามสุ่มด่านละ <b>๓ ข้อ</b> (ข้อละ ๖๐ วินาที)</li>
+                        <li>• ตอบถูกครั้งแรกได้รับ <b>๑๐ คะแนน</b> (ตอบผิดลองใหม่ได้แต่ไม่ได้คะแนนซ้ำ)</li>
+                        <li>• ผ่านครบ ๓ ข้อ รับ <b>กุญแจวิเศษ ๑ ดอก</b> สะสมให้ครบ <b>๕ ดอก</b>!</li>
+                    </ul>
+                </div>
+
+                <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-4">
+                    <h3 class="font-bold text-xl text-sky-800 mb-2">🎮 วิธีบังคับตัวละคร 3D</h3>
+                    <ul class="space-y-1.5 text-base">
+                        <li>• <b>เดินหน้า / ถอยหลัง / ซ้าย / ขวา:</b> กดปุ่ม <kbd class="bg-white px-2 py-0.5 rounded border">W A S D</kbd> หรือ <kbd class="bg-white px-2 py-0.5 rounded border">ปุ่มลูกศร</kbd></li>
+                        <li>• <b>กระโดด:</b> กดปุ่ม <kbd class="bg-white px-2 py-0.5 rounded border">Spacebar</kbd></li>
+                        <li>• <b>หน้าจอสัมผัส / หน้าชั้นเรียน:</b> ใช้ปุ่มทิศทางบนหน้าจอได้เลย</li>
+                        <li>• <b>หมุนมุมกล้อง:</b> คลิกเมาส์ค้างแล้วลากซ้าย-ขวา</li>
+                    </ul>
+                </div>
+
+                <div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 md:col-span-2">
+                    <h3 class="font-bold text-xl text-emerald-800 mb-2">🗺️ แผนที่ทั้ง ๕ ด่านในโลก 3D</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-center text-sm font-bold">
+                        <div class="bg-white p-2.5 rounded-xl border border-emerald-200">ด่านที่ ๑<br><span class="text-indigo-700">ประตูแห่งตัวอักษร</span></div>
+                        <div class="bg-white p-2.5 rounded-xl border border-emerald-200">ด่านที่ ๒<br><span class="text-sky-700">สะพานเรียงคำ</span></div>
+                        <div class="bg-white p-2.5 rounded-xl border border-emerald-200">ด่านที่ ๓<br><span class="text-emerald-700">ป่าแห่งคำอ่าน</span></div>
+                        <div class="bg-white p-2.5 rounded-xl border border-emerald-200">ด่านที่ ๔<br><span class="text-purple-700">ถ้ำปริศนาความหมาย</span></div>
+                        <div class="bg-white p-2.5 rounded-xl border border-emerald-200">ด่านที่ ๕<br><span class="text-amber-700">ปราสาทนักสืบฯ</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-3">
+                <button onclick="App.navigate('screen-character')" class="btn-game bg-slate-200 text-slate-800 font-bold px-6 py-3 rounded-2xl text-lg">
+                    ⬅️ ย้อนกลับ
+                </button>
+                <button onclick="App.navigate('screen-world')" class="btn-game animate-glow bg-gradient-to-r from-amber-500 to-orange-600 text-white font-display font-bold text-2xl px-10 py-3.5 rounded-2xl border-4 border-white">
+                    ✨ ออกเดินทางสู่โลก 3D!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าจอที่ ๕: หน้าแผนที่ผจญภัย 3D (HUD & CONTROLS) ==================== -->
+    <div id="screen-world" class="ui-layer hidden">
+        <!-- แถบ HUD ด้านบนซ้าย-กลาง -->
+        <div class="p-3 flex flex-wrap items-center gap-2 md:gap-3 pr-44 md:pr-80">
+            <!-- กล่องเลือกกลุ่มที่กำลังเล่น -->
+            <div class="pointer-auto bg-white/95 backdrop-blur border-4 border-indigo-500 rounded-2xl px-3 py-2 shadow-lg flex items-center gap-2">
+                <span id="hud-group-dot" class="w-5 h-5 rounded-full inline-block border-2 border-white shadow"></span>
+                <select id="hud-group-select" onchange="App.switchGroup(parseInt(this.value))" class="font-bold text-indigo-950 bg-transparent text-base md:text-lg focus:outline-none cursor-pointer">
+                    <!-- เติมตัวเลือกกลุ่ม ๑-๑๐ -->
+                </select>
+            </div>
+
+            <!-- คะแนนของกลุ่มปัจจุบัน -->
+            <div class="pointer-auto bg-amber-400 border-4 border-white rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-2">
+                <span class="text-xl">⭐</span>
+                <span class="font-display font-bold text-amber-950 text-lg md:text-xl">คะแนน: <span id="hud-score">๐</span></span>
+            </div>
+
+            <!-- จำนวนกุญแจวิเศษของกลุ่มปัจจุบัน -->
+            <div class="pointer-auto bg-indigo-600 border-4 border-white rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-2 text-white">
+                <span class="text-xl">🗝️</span>
+                <span class="font-display font-bold text-base md:text-lg">กุญแจ: <span id="hud-keys-count">๐</span>/๕ ดอก</span>
+                <div id="hud-keys-icons" class="hidden md:flex gap-1 ml-1"></div>
+            </div>
+
+            <!-- ปุ่มเปิดกระดานคะแนนและหน้ามอบรางวัล -->
+            <button onclick="App.openLeaderboard()" class="pointer-auto btn-game bg-purple-600 hover:bg-purple-500 text-white font-bold px-4 py-2 rounded-2xl border-2 border-white text-sm md:text-base">
+                📊 ตารางคะแนน
+            </button>
+            <button onclick="App.openAwardScreen()" class="pointer-auto btn-game bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold px-4 py-2 rounded-2xl border-2 border-white text-sm md:text-base">
+                🏆 สรุปผลรางวัล
+            </button>
+        </div>
+
+        <!-- ป้ายบอกตำแหน่งด่านปัจจุบัน & ปุ่มลัดวาร์ปไปหน้าด่าน -->
+        <div class="px-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="bg-slate-900/75 text-white px-4 py-1.5 rounded-full text-sm md:text-base font-bold backdrop-blur">
+                📍 พื้นที่: <span id="hud-zone-name" class="text-amber-300">ลานเริ่มต้นแห่งดินแดนคำศัพท์</span>
+            </div>
+            <div class="pointer-auto flex flex-wrap gap-1.5">
+                <button onclick="World3D.teleportToStage(1)" class="bg-white/90 hover:bg-amber-200 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-xs md:text-sm shadow border border-slate-300">ด่าน ๑</button>
+                <button onclick="World3D.teleportToStage(2)" class="bg-white/90 hover:bg-sky-200 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-xs md:text-sm shadow border border-slate-300">ด่าน ๒</button>
+                <button onclick="World3D.teleportToStage(3)" class="bg-white/90 hover:bg-emerald-200 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-xs md:text-sm shadow border border-slate-300">ด่าน ๓</button>
+                <button onclick="World3D.teleportToStage(4)" class="bg-white/90 hover:bg-purple-200 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-xs md:text-sm shadow border border-slate-300">ด่าน ๔</button>
+                <button onclick="World3D.teleportToStage(5)" class="bg-white/90 hover:bg-rose-200 text-slate-900 font-bold px-2.5 py-1 rounded-xl text-xs md:text-sm shadow border border-slate-300">ด่าน ๕</button>
+            </div>
+        </div>
+
+        <!-- พื้นที่ตรงกลาง: ปุ่มแจ้งเตือนเข้าใกล้ผู้พิทักษ์ด่าน -->
+        <div class="flex-1 flex items-end justify-center pb-6">
+            <div id="interaction-prompt" class="pointer-auto hidden transform transition-all">
+                <button onclick="QuizEngine.startStageMission()" class="btn-game animate-glow bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 font-display font-bold text-xl md:text-3xl px-8 py-4 rounded-3xl border-4 border-white shadow-2xl flex items-center gap-3">
+                    <span class="text-3xl">💬</span>
+                    <span id="interaction-text">พูดคุยกับผู้พิทักษ์ด่านที่ ๑</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ปุ่มควบคุมบนหน้าจอ (ด้านล่างซ้ายและขวา) -->
+        <div class="p-4 flex justify-between items-end">
+            <!-- D-Pad เดิน 4 ทิศทาง -->
+            <div class="pointer-auto grid grid-cols-3 gap-1.5 w-36 h-36 md:w-44 md:h-44 opacity-90">
+                <div></div>
+                <button id="btn-up" class="dpad-btn rounded-2xl flex items-center justify-center text-2xl font-bold text-blue-800">▲</button>
+                <div></div>
+                <button id="btn-left" class="dpad-btn rounded-2xl flex items-center justify-center text-2xl font-bold text-blue-800">◀</button>
+                <div class="bg-white/50 rounded-full flex items-center justify-center text-xs font-bold text-slate-700">เดิน</div>
+                <button id="btn-right" class="dpad-btn rounded-2xl flex items-center justify-center text-2xl font-bold text-blue-800">▶</button>
+                <div></div>
+                <button id="btn-down" class="dpad-btn rounded-2xl flex items-center justify-center text-2xl font-bold text-blue-800">▼</button>
+                <div></div>
+            </div>
+
+            <!-- คำแนะนำสั้นๆ ตรงกลางล่าง -->
+            <div class="hidden lg:block bg-slate-900/70 text-white px-5 py-2 rounded-2xl text-sm font-semibold backdrop-blur">
+                ใช้ปุ่ม <span class="text-amber-300">W A S D</span> หรือ <span class="text-amber-300">ลูกศร</span> เพื่อเดิน • <span class="text-amber-300">Spacebar</span> กระโดด • ลากเมาส์เพื่อหมุนกล้อง
+            </div>
+
+            <!-- ปุ่มกระโดด -->
+            <div class="pointer-auto">
+                <button id="btn-jump" onclick="World3D.jump()" class="btn-game bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-display font-bold text-xl md:text-2xl w-24 h-24 md:w-28 md:h-28 rounded-full border-4 border-white shadow-xl flex flex-col items-center justify-center">
+                    <span>🦘</span>
+                    <span>กระโดด</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าจอที่ ๖: หน้าภารกิจและคำถามประจำด่าน ==================== -->
+    <div id="screen-quiz" class="ui-layer hidden items-center justify-center p-3 md:p-5 bg-slate-950/75 backdrop-blur-md z-40">
+        <div class="pointer-auto glass-panel rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <!-- ส่วนหัวของภารกิจ + ระบบจับเวลาสำหรับครู -->
+            <div class="bg-gradient-to-r from-indigo-700 via-purple-700 to-indigo-800 text-white p-4 md:px-6 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="quiz-stage-badge" class="bg-amber-400 text-amber-950 font-bold px-3 py-0.5 rounded-full text-sm">ด่านที่ ๑</span>
+                        <span id="quiz-group-name" class="font-bold text-amber-200 text-sm md:text-base">กลุ่มที่ ๑</span>
+                    </div>
+                    <h2 id="quiz-stage-title" class="text-xl md:text-2xl font-bold mt-1">ประตูแห่งตัวอักษร</h2>
+                </div>
+
+                <!-- ตัวนับเวลาและแผงควบคุมเวลาของครู -->
+                <div class="flex flex-wrap items-center gap-2 bg-slate-900/50 p-2 rounded-2xl border border-white/20">
+                    <div id="timer-box" class="bg-white text-indigo-950 font-display font-bold text-xl md:text-2xl px-4 py-1 rounded-xl flex items-center gap-1.5">
+                        <span>⏱️</span>
+                        <span id="quiz-timer">๖๐</span>
+                        <span class="text-sm">วิ</span>
+                    </div>
+                    <button onclick="QuizEngine.toggleTimer()" id="btn-timer-toggle" class="bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold px-3 py-1.5 rounded-xl text-xs md:text-sm">
+                        ⏸️ หยุดเวลา
+                    </button>
+                    <button onclick="QuizEngine.adjustTime(10)" class="bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-2.5 py-1.5 rounded-xl text-xs md:text-sm">
+                        +๑๐ วิ
+                    </button>
+                    <button onclick="QuizEngine.adjustTime(-10)" class="bg-rose-500 hover:bg-rose-400 text-white font-bold px-2.5 py-1.5 rounded-xl text-xs md:text-sm">
+                        -๑๐ วิ
+                    </button>
+                </div>
+
+                <!-- แถบเครื่องมือครู: เปิด/ซ่อนเฉลย และปิดหน้าต่าง -->
+                <div class="flex items-center gap-2">
+                    <button onclick="QuizEngine.toggleTeacherAnswer()" id="btn-teacher-ans" class="bg-sky-400 hover:bg-sky-300 text-sky-950 font-bold px-3 py-2 rounded-xl text-xs md:text-sm shadow">
+                        👁️ เปิดเฉลย (ครู)
+                    </button>
+                    <button onclick="QuizEngine.closeQuiz()" class="bg-white/20 hover:bg-white/30 text-white font-bold px-3 py-2 rounded-xl text-sm">
+                        ✖ ออก
+                    </button>
+                </div>
+            </div>
+
+            <!-- แถบความคืบหน้า ๓ ข้อในด่าน -->
+            <div class="bg-indigo-50 px-6 py-2.5 border-b border-indigo-100 flex items-center justify-between">
+                <div class="font-bold text-indigo-900 text-base md:text-lg">
+                    คำถามข้อที่ <span id="quiz-q-num">๑</span> จาก ๓ ข้อ
+                </div>
+                <div class="flex gap-2" id="quiz-progress-dots">
+                    <span class="w-8 h-3 rounded-full bg-indigo-600"></span>
+                    <span class="w-8 h-3 rounded-full bg-slate-300"></span>
+                    <span class="w-8 h-3 rounded-full bg-slate-300"></span>
+                </div>
+            </div>
+
+            <!-- กล่องแสดงเฉลยสำหรับครู (ซ่อนไว้เป็นค่าเริ่มต้น) -->
+            <div id="teacher-answer-banner" class="hidden bg-amber-100 border-b-2 border-amber-400 px-6 py-2.5 text-amber-950 font-bold text-sm md:text-base">
+                🔑 เฉลยสำหรับคุณครู: <span id="teacher-answer-text" class="text-indigo-800 underline"></span>
+            </div>
+
+            <!-- เนื้อหาคำถามและตัวเลือก -->
+            <div class="p-5 md:p-7 overflow-y-auto flex-1 space-y-5">
+                <div id="quiz-question-text" class="text-xl md:text-3xl font-bold text-slate-900 leading-relaxed bg-slate-50 p-5 rounded-2xl border-2 border-slate-200">
+                    <!-- ข้อคำถาม -->
+                </div>
+
+                <!-- พื้นที่ตอบคำถาม (ปรับเปลี่ยนอัตโนมัติตามประเภทคำถาม: 4 ตัวเลือก / เรียงลำดับคำ / จับคู่) -->
+                <div id="quiz-options-area" class="space-y-3">
+                    <!-- ตัวเลือก ก ข ค ง หรือ การ์ดเรียงลำดับ -->
+                </div>
+
+                <!-- กล่องแสดงผลลัพธ์และคำอธิบายเหตุผลหลังตอบ -->
+                <div id="quiz-feedback-box" class="hidden rounded-2xl p-5 border-4 space-y-3">
+                    <div id="quiz-feedback-title" class="text-2xl font-display font-bold"></div>
+                    <p id="quiz-feedback-explanation" class="text-base md:text-lg font-semibold leading-relaxed"></p>
+                    <div class="pt-2 flex justify-end">
+                        <button id="btn-quiz-next" onclick="QuizEngine.nextQuestion()" class="btn-game bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-xl px-8 py-3 rounded-2xl border-2 border-white">
+                            ข้อถัดไป ➡️
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าจอที่ ๗: หน้ากระดานคะแนน (LEADERBOARD) ==================== -->
+    <div id="screen-leaderboard" class="ui-layer hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md z-40">
+        <div class="pointer-auto glass-panel rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col p-5 md:p-7">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b-2 border-slate-200">
+                <div>
+                    <h2 class="text-2xl md:text-4xl font-bold text-indigo-900">📊 ตารางจัดอันดับคะแนนทั้ง ๑๐ กลุ่ม</h2>
+                    <p class="text-slate-600 text-sm md:text-base">คุณครูสามารถเพิ่ม/ลดคะแนน หรือกดปุ่ม "เล่นกลุ่มนี้" เพื่อสลับกลุ่มได้ทันที</p>
+                </div>
+                <button onclick="App.closeModal('screen-leaderboard')" class="btn-game bg-slate-200 hover:bg-slate-300 text-slate-900 font-bold px-5 py-2.5 rounded-2xl text-base">
+                    ✖ ปิดหน้าต่าง
+                </button>
+            </div>
+
+            <div id="leaderboard-list" class="my-4 overflow-y-auto space-y-2.5 pr-1 flex-1">
+                <!-- รายการอันดับ ๑-๑๐ -->
+            </div>
+
+            <div class="pt-3 border-t-2 border-slate-200 flex justify-between items-center">
+                <button onclick="App.navigate('screen-groups')" class="btn-game bg-indigo-100 text-indigo-900 font-bold px-5 py-2.5 rounded-2xl text-sm md:text-base">
+                    ✏️ แก้ไขชื่อกลุ่ม
+                </button>
+                <button onclick="App.openAwardScreen()" class="btn-game bg-gradient-to-r from-amber-500 to-orange-500 text-white font-display font-bold text-lg px-6 py-2.5 rounded-2xl">
+                    🏆 ดูหน้ามอบถ้วยรางวัล
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าจอที่ ๘: หน้าสรุปผลการแข่งขันและมอบถ้วยรางวัล ==================== -->
+    <div id="screen-awards" class="ui-layer hidden items-center justify-center p-4 bg-gradient-to-b from-indigo-950/90 via-purple-950/90 to-slate-950/95 backdrop-blur-md z-40">
+        <div class="pointer-auto glass-panel rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col p-6 md:p-8 text-center">
+            <h2 class="text-3xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-500 via-yellow-500 to-orange-600">
+                🏆 พิธีมอบถ้วยรางวัลนักสำรวจพจนานุกรมยอดเยี่ยม
+            </h2>
+
+            <!-- แท่นรับรางวัลผู้ชนะอันดับ ๑ (รองรับผู้ชนะร่วมกัน) -->
+            <div id="winner-podium" class="my-5 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 border-4 border-amber-400 rounded-3xl p-6 shadow-xl">
+                <div class="text-6xl md:text-7xl mb-2 animate-bounce">🏆</div>
+                <div class="text-amber-800 font-bold text-lg md:text-xl">ขอแสดงความยินดีกับกลุ่มชนะเลิศ!</div>
+                <div id="winner-names" class="text-2xl md:text-4xl font-display font-bold text-indigo-950 mt-2">
+                    กลุ่มที่ ๑
+                </div>
+                <div id="winner-stats" class="text-lg md:text-xl font-bold text-amber-700 mt-1">
+                    คะแนนรวม ๐ คะแนน • กุญแจวิเศษ ๐/๕ ดอก
+                </div>
+            </div>
+
+            <!-- สรุปอันดับทั้งหมด -->
+            <div id="awards-summary-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto flex-1 text-left pr-1">
+                <!-- รายชื่อสรุปทั้ง ๑๐ กลุ่ม -->
+            </div>
+
+            <div class="pt-4 mt-3 border-t-2 border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                <button onclick="App.closeModal('screen-awards')" class="btn-game bg-slate-200 text-slate-900 font-bold px-6 py-3 rounded-2xl text-base">
+                    ⬅️ กลับสู่การผจญภัย
+                </button>
+                <button onclick="App.confirmReset()" class="btn-game bg-rose-500 text-white font-bold px-6 py-3 rounded-2xl text-base">
+                    🔄 ล้างคะแนนเพื่อเริ่มแข่งขันรอบใหม่
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL ยืนยันการเริ่มเกมใหม่ ==================== -->
+    <div id="modal-confirm-reset" class="ui-layer hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm z-50">
+        <div class="pointer-auto glass-panel rounded-3xl max-w-md w-full p-6 text-center space-y-4">
+            <div class="text-5xl">⚠️</div>
+            <h3 class="text-2xl font-bold text-rose-700">ยืนยันการเริ่มเกมใหม่?</h3>
+            <p class="text-slate-700 text-base">
+                การดำเนินการนี้จะล้าง <b>คะแนน กุญแจวิเศษ และความคืบหน้าของทั้ง ๑๐ กลุ่ม</b> ทั้งหมด คุณต้องการดำเนินการต่อหรือไม่?
+            </p>
+            <div class="flex justify-center gap-3 pt-2">
+                <button onclick="App.closeModal('modal-confirm-reset')" class="btn-game bg-slate-200 text-slate-800 font-bold px-6 py-3 rounded-2xl">
+                    ยกเลิก
+                </button>
+                <button onclick="App.executeReset()" class="btn-game bg-rose-600 text-white font-bold px-6 py-3 rounded-2xl">
+                    ยืนยัน ล้างข้อมูลทั้งหมด
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL แจ้งเตือนได้รับกุญแจวิเศษ ==================== -->
+    <div id="modal-key-reward" class="ui-layer hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md z-50">
+        <div class="pointer-auto glass-panel rounded-3xl max-w-lg w-full p-7 text-center space-y-4 border-amber-400">
+            <div class="text-7xl animate-bounce">🗝️✨</div>
+            <h3 class="text-3xl font-bold text-amber-600">ยินดีด้วย! ผ่านภารกิจสำเร็จ</h3>
+            <p id="key-reward-msg" class="text-lg md:text-xl font-bold text-slate-800">
+                กลุ่มที่ ๑ ได้รับกุญแจวิเศษประจำด่านที่ ๑!
+            </p>
+            <div class="bg-amber-50 p-3 rounded-2xl border border-amber-300 text-amber-900 font-semibold text-base">
+                สะสมกุญแจวิเศษครบทั้ง ๕ ดอก เพื่อพิชิตขุมทรัพย์พจนานุกรมแห่งปัญญา!
+            </div>
+            <button onclick="App.closeKeyReward()" class="btn-game bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-xl px-8 py-3 rounded-2xl border-2 border-white">
+                ผจญภัยต่อเลย! 🚀
+            </button>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * ๑. ฟังก์ชันแปลงตัวเลขอารบิกเป็นตัวเลขไทย (๐-๙)
+ * ============================================================================
+ */
+function toThaiNum(input) {
+    const thaiDigits = ['๐', '๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙'];
+    return String(input).replace(/\d/g, d => thaiDigits[d]);
+}
+
+/**
+ * ============================================================================
+ * ๒. ระบบสังเคราะห์เสียงด้วย Web Audio API (ไม่ต้องพึ่งไฟล์เสียงภายนอก)
+ * ============================================================================
+ */
+const AudioEngine = {
+    ctx: null,
+    muted: false,
+    bgmInterval: null,
+    stepNote: 0,
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    },
+
+    toggleMute() {
+        this.muted = !this.muted;
+        document.getElementById('sound-icon').textContent = this.muted ? '🔇' : '🔊';
+        document.getElementById('sound-label').textContent = this.muted ? 'ปิดเสียง' : 'เปิดเสียง';
+        if (this.muted) {
+            this.stopBGM();
+        } else {
+            this.init();
+            this.startBGM();
+        }
+    },
+
+    playTone(freq, type = 'sine', duration = 0.2, gainVal = 0.15, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+    },
+
+    playClick() {
+        this.playTone(523.25, 'triangle', 0.08, 0.12);
+    },
+
+    playJump() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(580, now + 0.18);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+    },
+
+    playCorrect() {
+        // ทำนองยินดีสดใส C5 - E5 - G5 - C6
+        this.playTone(523.25, 'triangle', 0.15, 0.2, 0);
+        this.playTone(659.25, 'triangle', 0.15, 0.2, 0.1);
+        this.playTone(783.99, 'triangle', 0.15, 0.2, 0.2);
+        this.playTone(1046.50, 'triangle', 0.35, 0.25, 0.3);
+    },
+
+    playWrong() {
+        this.playTone(220, 'sawtooth', 0.2, 0.12, 0);
+        this.playTone(185, 'sawtooth', 0.3, 0.12, 0.15);
+    },
+
+    playTick() {
+        this.playTone(880, 'square', 0.06, 0.08, 0);
+    },
+
+    playWinKey() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+            this.playTone(n, 'triangle', 0.22, 0.22, idx * 0.11);
+        });
+    },
+
+    startBGM() {
+        if (this.muted || this.bgmInterval) return;
+        // ทำนองผจญภัยน่ารัก Pentatonic Major เบาๆ ไม่รบกวนการสอน
+        const melody = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 392.00];
+        this.bgmInterval = setInterval(() => {
+            if (this.muted) return;
+            const freq = melody[this.stepNote % melody.length];
+            this.playTone(freq, 'sine', 0.35, 0.035);
+            this.stepNote++;
+        }, 550);
+    },
+
+    stopBGM() {
+        if (this.bgmInterval) {
+            clearInterval(this.bgmInterval);
+            this.bgmInterval = null;
+        }
+    }
+};
+
+/**
+ * ============================================================================
+ * ๓. คลังคำถาม ๕๐ ข้อ (ด่านละ ๑๐ ข้อ) ถูกต้องตามหลักพจนานุกรมฉบับราชบัณฑิตยสถาน
+ * ============================================================================
+ */
+const QUESTION_BANK = {
+    // ด่านที่ ๑: ประตูแห่งตัวอักษร (๑๐ ข้อ)
+    1: [
+        {
+            type: 'choice',
+            question: 'ระหว่างคำว่า “กบ” กับ “ขวด” คำใดอยู่ก่อนในพจนานุกรม',
+            options: ['กบ', 'ขวด', 'อยู่หน้าเดียวกัน', 'เรียงตามความยาวของคำ'],
+            answerIndex: 0,
+            explanation: 'คำว่า “กบ” ขึ้นต้นด้วยพยัญชนะ ก ซึ่งมาก่อน ข ตามลำดับพยัญชนะไทย ก-ฮ จึงอยู่ก่อนในพจนานุกรม'
+        },
+        {
+            type: 'choice',
+            question: 'ระหว่างคำว่า “ปลา” กับ “ม้า” คำใดอยู่ก่อนในพจนานุกรม',
+            options: ['ม้า', 'ปลา', 'อยู่ลำดับเดียวกัน', 'เรียงตามจำนวนพยางค์'],
+            answerIndex: 1,
+            explanation: 'พยัญชนะ ป มาก่อน ม ตามลำดับพยัญชนะไทย (บ ป ผ ฝ พ ฟ ภ ม) คำว่า “ปลา” จึงอยู่ก่อน “ม้า”'
+        },
+        {
+            type: 'choice',
+            question: 'พจนานุกรมภาษาไทยเรียงลำดับคำตามหลักเกณฑ์ใดเป็นอันดับแรก',
+            options: ['เรียงตามความหมายของคำ', 'เรียงตามความยาวของคำ', 'เรียงตามลำดับพยัญชนะไทย ก - ฮ', 'เรียงตามชนิดของคำนามและคำกริยา'],
+            answerIndex: 2,
+            explanation: 'พจนานุกรมฉบับราชบัณฑิตยสถานเรียงคำตามลำดับตัวอักษร (พยัญชนะต้น ก ถึง ฮ) เป็นหลักสำคัญอันดับแรก'
+        },
+        {
+            type: 'choice',
+            question: 'ตัวอักษร “ฤ” และ “ฤๅ” ในพจนานุกรมจัดเรียงอยู่ต่อจากพยัญชนะตัวใด',
+            options: ['ล', 'ร', 'ว', 'ส'],
+            answerIndex: 1,
+            explanation: 'ตามหลักพจนานุกรม ตัวอักษร ฤ และ ฤๅ จะเรียงอยู่ต่อจากพยัญชนะ ร (ร ฤ ฤๅ ล ฦ ฦๅ)'
+        },
+        {
+            type: 'choice',
+            question: 'ระหว่างคำว่า “งา” กับ “จาน” คำใดอยู่ก่อนในพจนานุกรม',
+            options: ['จาน', 'งา', 'อยู่ต่อจากคำว่า ฉิ่ง', 'เรียงตามรูปสระอา'],
+            answerIndex: 1,
+            explanation: 'พยัญชนะ ง มาก่อน จ (ก ข ฃ ค ฅ ฆ ง จ) ดังนั้น “งา” จึงอยู่ก่อน “จาน”'
+        },
+        {
+            type: 'choice',
+            question: 'หากคำสองคำมีพยัญชนะต้นเหมือนกัน เช่น “กา” กับ “กิน” พจนานุกรมจะพิจารณาสิ่งใดเป็นลำดับถัดไป',
+            options: ['พิจารณาตามลำดับรูปสระ', 'พิจารณาตามความหมายที่ดีกว่า', 'พิจารณาตามตัวสะกดก่อนสระ', 'เรียงคำที่มีวรรณยุกต์ก่อนเสมอ'],
+            answerIndex: 0,
+            explanation: 'เมื่อพยัญชนะต้นเหมือนกัน จะเรียงลำดับตามรูปสระ (เช่น สระ -า มาก่อน สระ -ิ) ดังนั้น “กา” จึงมาก่อน “กิน”'
+        },
+        {
+            type: 'choice',
+            question: 'ระหว่างคำว่า “เสือ” กับ “หมี” คำใดอยู่หลังในพจนานุกรม',
+            options: ['เสือ', 'หมี', 'อยู่พร้อมกัน', 'ขึ้นอยู่กับตัวสะกด'],
+            answerIndex: 1,
+            explanation: 'พยัญชนะ ส มาก่อน ห (ศ ษ ส ห ฬ อ ฮ) คำว่า “หมี” จึงอยู่หลังคำว่า “เสือ”'
+        },
+        {
+            type: 'choice',
+            question: 'พยัญชนะไทยกลุ่มใดเรียงลำดับได้ถูกต้องตามพจนานุกรม',
+            options: ['ด ต ถ ท ธ น', 'ต ด ถ ท น ธ', 'ด ต ท ถ ธ น', 'ถ ท ธ ด ต น'],
+            answerIndex: 0,
+            explanation: 'ลำดับพยัญชนะไทยที่ถูกต้องคือ ด ต ถ ท ธ น'
+        },
+        {
+            type: 'choice',
+            question: 'ระหว่างคำว่า “ช้าง” กับ “ซ่อม” คำใดอยู่ก่อนในพจนานุกรม',
+            options: ['ซ่อม', 'ช้าง', 'เรียงตามเสียงวรรณยุกต์โท', 'อยู่หลังพยัญชนะ ญ'],
+            answerIndex: 1,
+            explanation: 'พยัญชนะ ช มาก่อน ซ (จ ฉ ช ซ ฌ ญ) คำว่า “ช้าง” จึงอยู่ก่อน “ซ่อม”'
+        },
+        {
+            type: 'choice',
+            question: 'คำที่ไม่มีรูปสระกำกับ เช่น “กบ” กับคำที่มีรูปสระ เช่น “กา” คำใดอยู่ก่อนในพจนานุกรม',
+            options: ['กา', 'กบ', 'อยู่ลำดับเดียวกัน', 'ต้องดูอักษรนำก่อน'],
+            answerIndex: 1,
+            explanation: 'ตามหลักการเรียงรูปสระในพจนานุกรม คำที่ไม่มีรูปสระ (ลดรูป/ประสมสระอะลดรูป) จะมาก่อนคำที่มีรูปสระ ดังนั้น “กบ” มาก่อน “กา”'
+        }
+    ],
+
+    // ด่านที่ ๒: สะพานเรียงคำ (๑๐ ข้อ - รูปแบบเรียงลำดับ ๔ คำตามพจนานุกรม)
+    2: [
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์ต่อไปนี้ตามพจนานุกรมจาก “ก่อนไปหลัง” เพื่อสร้างสะพานหิน',
+            words: ['ช้าง', 'ปลา', 'กบ', 'ม้า'],
+            correctOrder: ['กบ', 'ช้าง', 'ปลา', 'ม้า'],
+            explanation: 'เรียงตามพยัญชนะต้น ก (กบ) → ช (ช้าง) → ป (ปลา) → ม (ม้า)'
+        },
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์หมวดพยัญชนะ “ข” ตามหลักพจนานุกรมให้ถูกต้อง',
+            words: ['ข้าว', 'ขวด', 'ขนม', 'ขิง'],
+            correctOrder: ['ขนม', 'ขวด', 'ข้าว', 'ขิง'],
+            explanation: 'พยัญชนะต้น ข เหมือนกัน จึงดูรูปสระ: ขนม (ไม่มีรูปสระ) → ขวด (สระ -ัว ลดรูป) → ข้าว (สระ -า) → ขิง (สระ -ิ)'
+        },
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์ธรรมชาติต่อไปนี้ตามพจนานุกรม',
+            words: ['ทะเล', 'ป่า', 'น้ำตก', 'ภูเขา'],
+            correctOrder: ['ทะเล', 'น้ำตก', 'ป่า', 'ภูเขา'],
+            explanation: 'เรียงตามพยัญชนะต้น ท (ทะเล) → น (น้ำตก) → ป (ป่า) → ภ (ภูเขา)'
+        },
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์ที่ขึ้นต้นด้วย “ม” และ “ห” ตามพจนานุกรม',
+            words: ['แมว', 'มด', 'ม้า', 'หมู'],
+            correctOrder: ['มด', 'ม้า', 'แมว', 'หมู'],
+            explanation: 'เรียงตามพยัญชนะและสระ: มด (ไม่มีรูปสระ) → ม้า (สระ -า) → แมว (สระ แ-) → หมู (พยัญชนะ ห มาหลัง ม)'
+        },
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์ที่ขึ้นต้นด้วย “ก” ตามลำดับรูปสระในพจนานุกรม',
+            words: ['กิน', 'กา', 'กบ', 'กุ้ง'],
+            correctOrder: ['กบ', 'กา', 'กิน', 'กุ้ง'],
+            explanation: 'เรียงตามรูปสระ: กบ (ไม่มีรูปสระ) → กา (สระ -า) → กิน (สระ -ิ) → กุ้ง (สระ -ุ)'
+        },
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์ผลไม้ต่อไปนี้ตามพจนานุกรม',
+            words: ['ส้ม', 'กล้วย', 'แตงโม', 'มะม่วง'],
+            correctOrder: ['กล้วย', 'แตงโม', 'มะม่วง', 'ส้ม'],
+            explanation: 'เรียงตามพยัญชนะต้น ก (กล้วย) → ต (แตงโม) → ม (มะม่วง) → ส (ส้ม)'
+        },
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์อุปกรณ์การเรียนตามพจนานุกรม',
+            words: ['สมุด', 'ดินสอ', 'ยางลบ', 'กระเป๋า'],
+            correctOrder: ['กระเป๋า', 'ดินสอ', 'ยางลบ', 'สมุด'],
+            explanation: 'เรียงตามพยัญชนะต้น ก (กระเป๋า) → ด (ดินสอ) → ย (ยางลบ) → ส (สมุด)'
+        },
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์ที่ขึ้นต้นด้วย “ป” ตามหลักพจนานุกรม',
+            words: ['ปี', 'ปู', 'ปา', 'เป็ด'],
+            correctOrder: ['ปา', 'ปี', 'ปู', 'เป็ด'],
+            explanation: 'เรียงตามลำดับรูปสระในพจนานุกรม: สระ -า (ปา) → สระ -ี (ปี) → สระ -ู (ปู) → สระ เ- (เป็ด)'
+        },
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์สีสันต่อไปนี้ตามพจนานุกรม',
+            words: ['เหลือง', 'เขียว', 'แดง', 'ฟ้า'],
+            correctOrder: ['เขียว', 'แดง', 'ฟ้า', 'เหลือง'],
+            explanation: 'เรียงตามพยัญชนะต้น ข (เขียว) → ด (แดง) → ฟ (ฟ้า) → ห (เหลือง)'
+        },
+        {
+            type: 'order',
+            question: 'จงเรียงลำดับคำศัพท์อาชีพต่อไปนี้ตามพจนานุกรม',
+            words: ['หมอ', 'ครู', 'ตำรวจ', 'พยาบาล'],
+            correctOrder: ['ครู', 'ตำรวจ', 'พยาบาล', 'หมอ'],
+            explanation: 'เรียงตามพยัญชนะต้น ค (ครู) → ต (ตำรวจ) → พ (พยาบาล) → ห (หมอ)'
+        }
+    ],
+
+    // ด่านที่ ๓: ป่าแห่งคำอ่าน (๑๐ ข้อ)
+    3: [
+        {
+            type: 'choice',
+            question: 'คำว่า “กตัญญู” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['กะ-ตัน-ยู', 'กะ-ตัน-ญู', 'กัต-อัน-ยู', 'กะ-ตัง-ยู'],
+            answerIndex: 0,
+            explanation: '“กตัญญู” อ่านว่า กะ-ตัน-ยู หมายถึง รู้อุปการคุณที่ผู้อื่นทำไว้'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “ภูมิปัญญา” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['พู-มิ-ปัน-ยา', 'พูม-ปัน-ยา', 'พูม-มิ-ปัน-ยา', 'บูม-ปัน-ยา'],
+            answerIndex: 1,
+            explanation: '“ภูมิปัญญา” อ่านว่า พูม-ปัน-ยา (ไม่ออกเสียง มิ) หมายถึง พื้นความรู้ความสามารถ'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “ประเพณี” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['ปะ-เพ-นี', 'ประ-เพ-นี', 'ปัด-เพ-นี', 'ประ-เพน-อี'],
+            answerIndex: 1,
+            explanation: '“ประเพณี” เป็นคำควบกล้ำ ร อ่านออกเสียงชัดเจนว่า ประ-เพ-นี'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “อนุรักษ์” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['อะ-นุ-รัก', 'อะ-นุ-รัก-ษะ', 'อัน-นุ-รัก', 'อะ-นุ-ลัก'],
+            answerIndex: 0,
+            explanation: '“อนุรักษ์” มีตัว ษ การันต์ จึงไม่ออกเสียงตัว ษ อ่านว่า อะ-นุ-รัก'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “สามัคคี” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['สา-มะ-คี', 'สา-มัก-คี', 'สาม-มัก-คี', 'สา-มัด-คี'],
+            answerIndex: 1,
+            explanation: '“สามัคคี” อ่านว่า สา-มัก-คี หมายถึง ความพร้อมเพรียงกัน'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “ปรารถนา” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['ปรารถ-นา', 'ปราด-ถะ-หนา', 'ปรา-ถะ-นา', 'ปราด-ทะ-นา'],
+            answerIndex: 1,
+            explanation: '“ปรารถนา” อ่านแบบอักษรนำในพยางค์หลังว่า ปราด-ถะ-หนา'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “มัธยัสถ์” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['มัด-ทะ-ยัด', 'มัด-ยะ-สัด', 'มัด-ทะ-ยัด-สะ', 'มัด-ทัด'],
+            answerIndex: 0,
+            explanation: '“มัธยัสถ์” อ่านว่า มัด-ทะ-ยัด หมายถึง รู้จักใช้จ่ายอย่างประหยัดพอควร'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “สัปดาห์” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['สับ-ดา', 'สับ-ปะ-ดา', 'สับ-ดา-หะ', 'สะ-ปะ-ดา'],
+            answerIndex: 1,
+            explanation: '“สัปดาห์” อ่านว่า สับ-ปะ-ดา หมายถึง รอบ ๗ วัน'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “เกียรติยศ” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['เกียด-ยด', 'เกียด-ติ-ยด', 'เกีย-ระ-ติ-ยด', 'เกียด-ติ-ยศ'],
+            answerIndex: 1,
+            explanation: '“เกียรติยศ” อ่านออกเสียงสระอิที่ ต อ่านว่า เกียด-ติ-ยด'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “เกษตรกร” อ่านออกเสียงตามพจนานุกรมว่าอย่างไร',
+            options: ['กะ-เสด-กอน', 'กะ-เสด-ตระ-กอน', 'เก-เสด-กอน', 'กะ-เสด-ตะ-กอน'],
+            answerIndex: 1,
+            explanation: '“เกษตรกร” อ่านออกเสียงควบกล้ำ ตร ว่า กะ-เสด-ตระ-กอน'
+        }
+    ],
+
+    // ด่านที่ ๔: ถ้ำปริศนาความหมาย (๑๐ ข้อ)
+    4: [
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “คชสาร” ในพจนานุกรมหมายถึงสัตว์ชนิดใด',
+            options: ['ช้าง', 'ม้า', 'เสือ', 'นก'],
+            answerIndex: 0,
+            explanation: '“คชสาร” (อ่านว่า คด-ชะ-สาน) เป็นคำไวพจน์หมายถึง ช้าง'
+        },
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “บุปผา” ในพจนานุกรมหมายถึงสิ่งใด',
+            options: ['ใบไม้', 'ดอกไม้', 'ก้อนเมฆ', 'สายลม'],
+            answerIndex: 1,
+            explanation: '“บุปผา” (อ่านว่า บุบ-ผา) หมายถึง ดอกไม้'
+        },
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “วารี” ในพจนานุกรมหมายถึงสิ่งใด',
+            options: ['ไฟ', 'ดิน', 'น้ำ', 'ลม'],
+            answerIndex: 2,
+            explanation: '“วารี” หมายถึง น้ำ เช่นเดียวกับคำว่า ชล คงคา นที'
+        },
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “บรรพต” ในพจนานุกรมหมายถึงสิ่งใด',
+            options: ['แม่น้ำ', 'ภูเขา', 'ท้องฟ้า', 'ทุ่งนา'],
+            answerIndex: 1,
+            explanation: '“บรรพต” (อ่านว่า บัน-พด) หมายถึง ภูเขา'
+        },
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “พนา” ในพจนานุกรมหมายถึงสถานที่ใด',
+            options: ['ทะเล', 'ถ้ำ', 'ป่า', 'เมือง'],
+            answerIndex: 2,
+            explanation: '“พนา” หรือ “พนาลี” หมายถึง ป่า'
+        },
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “ปักษา” ในพจนานุกรมหมายถึงสัตว์ชนิดใด',
+            options: ['ปลา', 'นก', 'ผีเสื้อ', 'กวาง'],
+            answerIndex: 1,
+            explanation: '“ปักษา” (อ่านว่า ปัก-สา) หมายถึง นก'
+        },
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “สมุทร” ในพจนานุกรมหมายถึงแหล่งน้ำใด',
+            options: ['บ่อน้ำ', 'คลอง', 'ทะเล', 'น้ำตก'],
+            answerIndex: 2,
+            explanation: '“สมุทร” (อ่านว่า สะ-หมุด) หมายถึง ทะเล'
+        },
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “อาชา” ในพจนานุกรมหมายถึงสัตว์ชนิดใด',
+            options: ['ม้า', 'วัว', 'ช้าง', 'ราชสีห์'],
+            answerIndex: 0,
+            explanation: '“อาชา” หรือ “อาชาไนย” หมายถึง ม้า'
+        },
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “ทิพากร” ในพจนานุกรมหมายถึงสิ่งใด',
+            options: ['ดวงจันทร์', 'ดวงอาทิตย์', 'ดวงดาว', 'สายรุ้ง'],
+            answerIndex: 1,
+            explanation: '“ทิพากร” (อ่านว่า ทิ-พา-กอน) หมายถึง ผู้ทำความสว่างในเวลากลางวัน คือ ดวงอาทิตย์'
+        },
+        {
+            type: 'choice',
+            question: 'เปิดหีบสมบัติความหมาย: คำว่า “มัจฉา” ในพจนานุกรมหมายถึงสัตว์ชนิดใด',
+            options: ['เต่า', 'ปู', 'ปลา', 'กุ้ง'],
+            answerIndex: 2,
+            explanation: '“มัจฉา” (อ่านว่า มัด-ฉา) หมายถึง ปลา'
+        }
+    ],
+
+    // ด่านที่ ๕: ปราสาทนักสืบพจนานุกรม (๑๐ ข้อ)
+    5: [
+        {
+            type: 'choice',
+            question: 'คำพ้องรูป “สระ” ที่หมายถึง แอ่งน้ำขนาดใหญ่ อ่านออกเสียงว่าอย่างไร',
+            options: ['สะ', 'สะ-หระ', 'สัด', 'สาน'],
+            answerIndex: 0,
+            explanation: '“สระ” ที่หมายถึงแอ่งน้ำ อ่านว่า “สะ” เช่น สระว่ายน้ำ สระบัว'
+        },
+        {
+            type: 'choice',
+            question: 'คำพ้องรูป “สระ” ที่ใช้เรียกเสียงสระในภาษาไทย เช่น สระอะ สระอา อ่านออกเสียงว่าอย่างไร',
+            options: ['สะ', 'สะ-หระ', 'สา-ระ', 'สัด'],
+            answerIndex: 1,
+            explanation: '“สระ” ที่หมายถึงอักษรแทนเสียงสระ อ่านว่า “สะ-หระ”'
+        },
+        {
+            type: 'choice',
+            question: 'คำพ้องรูป “เพลา” ที่หมายถึง กาลเวลา อ่านออกเสียงว่าอย่างไร',
+            options: ['เพ-ลา', 'เพลา', 'เพา-ลา', 'พะ-ลา'],
+            answerIndex: 0,
+            explanation: '“เพลา” ที่หมายถึง กาลเวลา อ่านว่า “เพ-ลา” ส่วน “เพลา” (แกนล้อรถ) อ่านว่า “เพลา”'
+        },
+        {
+            type: 'choice',
+            question: 'คำว่า “สุข” (ความสบายใจ) และ “ศุกร์” (ชื่อวัน) จัดเป็นคำพ้องชนิดใด',
+            options: ['คำพ้องรูป', 'คำพ้องเสียง', 'คำพ้องความหมาย', 'คำซ้อน'],
+            answerIndex: 1,
+            explanation: '“สุข” และ “ศุกร์” เขียนต่างกัน มีความหมายต่างกัน แต่ออกเสียงเหมือนกันว่า “สุก” จึงเป็นคำพ้องเสียง'
+        },
+        {
+            type: 'choice',
+            question: 'อักษรย่อ “น.” ที่ปรากฏหลังคำศัพท์ในพจนานุกรม หมายถึงคำชนิดใด',
+            options: ['คำนาม', 'คำกริยา', 'คำวิเศษณ์', 'คำบุพบท'],
+            answerIndex: 0,
+            explanation: 'ในพจนานุกรม อักษรย่อ “น.” ย่อมาจาก คำนาม'
+        },
+        {
+            type: 'choice',
+            question: 'อักษรย่อ “ก.” ที่ปรากฏหลังคำศัพท์ในพจนานุกรม หมายถึงคำชนิดใด',
+            options: ['คำสรรพนาม', 'คำกริยา', 'คำสันธาน', 'คำอุทาน'],
+            answerIndex: 1,
+            explanation: 'ในพจนานุกรม อักษรย่อ “ก.” ย่อมาจาก คำกริยา'
+        },
+        {
+            type: 'choice',
+            question: 'หากนักเรียนต้องการทราบการเขียนสะกดคำ คำอ่าน และความหมายที่ถูกต้องตามมาตรฐาน ควรค้นคว้าจากหนังสือประเภทใด',
+            options: ['สารานุกรม', 'พจนานุกรม', 'อนุกรมวิธาน', 'นามานุกรม'],
+            answerIndex: 1,
+            explanation: 'พจนานุกรม เป็นหนังสือรวบรวมคำศัพท์พร้อมบอกการสะกดคำ คำอ่าน ชนิดของคำ และความหมายที่ถูกต้อง'
+        },
+        {
+            type: 'choice',
+            question: 'อักษรย่อ “ว.” ในพจนานุกรม บอกชนิดของคำใด',
+            options: ['คำวิเศษณ์', 'คำอุทาน', 'คำสันธาน', 'คำนาม'],
+            answerIndex: 0,
+            explanation: 'อักษรย่อ “ว.” ในพจนานุกรม ย่อมาจาก คำวิเศษณ์ เช่น คำว่า สวย เร็ว ช้า'
+        },
+        {
+            type: 'choice',
+            question: 'คำพ้องรูป “แหน” ที่หมายถึง พืชน้ำขนาดเล็กเกิดตามผิวน้ำ อ่านว่าอย่างไร',
+            options: ['แหฺน (เสียงจัตวา)', 'แหน (หวงแหน)', 'แหนด', 'หะ-แน'],
+            answerIndex: 0,
+            explanation: '“แหน” ที่เป็นพืชน้ำ อ่านออกเสียงเหมือนมี ห นำว่า “แหฺน” ส่วน “หวงแหน” อ่านว่า “หวง-แหน”'
+        },
+        {
+            type: 'choice',
+            question: 'อักษรย่อ “ส.” ในพจนานุกรม หมายถึงคำชนิดใด',
+            options: ['คำสันธาน', 'คำสรรพนาม', 'คำอุทาน', 'คำบุพบท'],
+            answerIndex: 1,
+            explanation: 'ในพจนานุกรม “ส.” ย่อมาจาก คำสรรพนาม ส่วน “สัน.” ย่อมาจาก คำสันธาน'
+        }
+    ]
+};
+
+/**
+ * ============================================================================
+ * ๔. ระบบจัดการสถานะเกมและการบันทึกข้อมูล LocalStorage (๑๐ กลุ่ม)
+ * ============================================================================
+ */
+const GROUP_COLORS = [
+    '#ef4444', // ๑ แดง
+    '#3b82f6', // ๒ น้ำเงิน
+    '#10b981', // ๓ เขียว
+    '#f59e0b', // ๔ เหลืองอำพัน
+    '#8b5cf6', // ๕ ม่วง
+    '#ec4899', // ๖ ชมพู
+    '#06b6d4', // ๗ ฟ้าคราม
+    '#f97316', // ๘ ส้ม
+    '#14b8a6', // ๙ เขียวนกเป็ดน้ำ
+    '#6366f1'  // ๑๐ คราม
+];
+
+const STAGE_NAMES = {
+    1: 'ด่านที่ ๑ ประตูแห่งตัวอักษร',
+    2: 'ด่านที่ ๒ สะพานเรียงคำ',
+    3: 'ด่านที่ ๓ ป่าแห่งคำอ่าน',
+    4: 'ด่านที่ ๔ ถ้ำปริศนาความหมาย',
+    5: 'ด่านที่ ๕ ปราสาทนักสืบพจนานุกรม'
+};
+
+const GameState = {
+    STORAGE_KEY: 'dict_adventure_3d_v1',
+    activeGroupId: 1,
+    character: 'boy', // 'boy' | 'girl'
+    groups: [],
+
+    init() {
+        const saved = localStorage.getItem(this.STORAGE_KEY);
+        if (saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                this.activeGroupId = parsed.activeGroupId || 1;
+                this.character = parsed.character || 'boy';
+                if (Array.isArray(parsed.groups) && parsed.groups.length === 10) {
+                    this.groups = parsed.groups;
+                    return;
+                }
+            } catch (e) {
+                console.warn('ไม่สามารถอ่านข้อมูลเก่าได้ สร้างข้อมูลใหม่');
+            }
+        }
+        this.createDefaultGroups();
+        this.save();
+    },
+
+    createDefaultGroups() {
+        this.groups = [];
+        for (let i = 1; i <= 10; i++) {
+            this.groups.push({
+                id: i,
+                name: `กลุ่มที่ ${toThaiNum(i)}`,
+                color: GROUP_COLORS[i - 1],
+                score: 0,
+                keys: [false, false, false, false, false] // กุญแจ ๕ ด่าน
+            });
+        }
+    },
+
+    save() {
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify({
+            activeGroupId: this.activeGroupId,
+            character: this.character,
+            groups: this.groups
+        }));
+    },
+
+    getActiveGroup() {
+        return this.groups.find(g => g.id === this.activeGroupId) || this.groups[0];
+    },
+
+    getKeyCount(group) {
+        return group.keys.filter(Boolean).length;
+    }
+};
+
+/**
+ * ============================================================================
+ * ๕. ระบบควบคุมหน้าจอทั้ง ๘ หน้าและการโต้ตอบ UI
+ * ============================================================================
+ */
+const App = {
+    currentScreen: 'screen-home',
+
+    init() {
+        GameState.init();
+        this.renderGroupSetup();
+        this.renderHudGroupSelect();
+        this.updateHUD();
+        this.selectCharacter(GameState.character, false);
+    },
+
+    navigate(screenId) {
+        AudioEngine.playClick();
+        AudioEngine.startBGM();
+        const screens = ['screen-home', 'screen-groups', 'screen-character', 'screen-rules', 'screen-world'];
+        screens.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        });
+        const target = document.getElementById(screenId);
+        if (target) {
+            target.classList.remove('hidden');
+            this.currentScreen = screenId;
+        }
+        if (screenId === 'screen-world') {
+            this.updateHUD();
+            World3D.updateStageUnlocks();
+        }
+    },
+
+    startFlow() {
+        this.navigate('screen-groups');
+    },
+
+    toggleFullscreen() {
+        AudioEngine.playClick();
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            if (document.exitFullscreen) document.exitFullscreen();
+        }
+    },
+
+    // หน้า ๒: ตั้งชื่อกลุ่มทั้ง ๑๐ กลุ่ม
+    renderGroupSetup() {
+        const grid = document.getElementById('groups-setup-grid');
+        grid.innerHTML = '';
+        GameState.groups.forEach(g => {
+            const isSelected = g.id === GameState.activeGroupId;
+            const row = document.createElement('div');
+            row.className = `flex items-center gap-3 p-3 rounded-2xl border-2 transition-all ${isSelected ? 'border-indigo-600 bg-indigo-50 shadow' : 'border-slate-200 bg-white'}`;
+            row.innerHTML = `
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-display font-bold text-lg shrink-0 shadow" style="background:${g.color}">
+                    ${toThaiNum(g.id)}
+                </div>
+                <input type="text" value="${g.name}" maxlength="28"
+                    oninput="App.renameGroup(${g.id}, this.value)"
+                    class="flex-1 font-bold text-slate-900 bg-slate-100 focus:bg-white px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-500 focus:outline-none text-base md:text-lg" />
+                <button onclick="App.selectSetupGroup(${g.id})" class="px-3 py-2 rounded-xl font-bold text-sm shrink-0 ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}">
+                    ${isSelected ? '✓ กำลังเล่น' : 'เลือกกลุ่มนี้'}
+                </button>
+            `;
+            grid.appendChild(row);
+        });
+        const active = GameState.getActiveGroup();
+        document.getElementById('setup-active-group-badge').textContent = active.name;
+    },
+
+    renameGroup(id, newName) {
+        const g = GameState.groups.find(item => item.id === id);
+        if (g) {
+            g.name = newName.trim() || `กลุ่มที่ ${toThaiNum(id)}`;
+            GameState.save();
+            this.renderHudGroupSelect();
+            this.updateHUD();
+            document.getElementById('setup-active-group-badge').textContent = GameState.getActiveGroup().name;
+        }
+    },
+
+    selectSetupGroup(id) {
+        AudioEngine.playClick();
+        GameState.activeGroupId = id;
+        GameState.save();
+        this.renderGroupSetup();
+        this.renderHudGroupSelect();
+        this.updateHUD();
+    },
+
+    resetDefaultGroupNames() {
+        AudioEngine.playClick();
+        GameState.groups.forEach(g => {
+            g.name = `กลุ่มที่ ${toThaiNum(g.id)}`;
+        });
+        GameState.save();
+        this.renderGroupSetup();
+        this.renderHudGroupSelect();
+        this.updateHUD();
+    },
+
+    // หน้า ๓: เลือกตัวละคร
+    selectCharacter(type, playSound = true) {
+        if (playSound) AudioEngine.playClick();
+        GameState.character = type;
+        GameState.save();
+
+        const boyCard = document.getElementById('char-card-boy');
+        const girlCard = document.getElementById('char-card-girl');
+        const boyBadge = document.getElementById('char-badge-boy');
+        const girlBadge = document.getElementById('char-badge-girl');
+
+        if (type === 'boy') {
+            boyCard.className = 'cursor-pointer rounded-3xl p-5 border-4 border-sky-500 bg-sky-50 shadow-xl flex flex-col items-center scale-[1.02] transition-all';
+            girlCard.className = 'cursor-pointer rounded-3xl p-5 border-4 border-slate-300 bg-pink-50/60 hover:bg-pink-100 flex flex-col items-center opacity-80 transition-all';
+            boyBadge.className = 'mt-3 bg-sky-600 text-white font-bold px-4 py-1 rounded-full text-sm';
+            boyBadge.textContent = '✓ เลือกอยู่';
+            girlBadge.className = 'mt-3 bg-slate-300 text-slate-700 font-bold px-4 py-1 rounded-full text-sm';
+            girlBadge.textContent = 'คลิกเพื่อเลือก';
+        } else {
+            girlCard.className = 'cursor-pointer rounded-3xl p-5 border-4 border-pink-500 bg-pink-50 shadow-xl flex flex-col items-center scale-[1.02] transition-all';
+            boyCard.className = 'cursor-pointer rounded-3xl p-5 border-4 border-slate-300 bg-sky-50/60 hover:bg-sky-100 flex flex-col items-center opacity-80 transition-all';
+            girlBadge.className = 'mt-3 bg-pink-600 text-white font-bold px-4 py-1 rounded-full text-sm';
+            girlBadge.textContent = '✓ เลือกอยู่';
+            boyBadge.className = 'mt-3 bg-slate-300 text-slate-700 font-bold px-4 py-1 rounded-full text-sm';
+            boyBadge.textContent = 'คลิกเพื่อเลือก';
+        }
+
+        if (World3D && World3D.updateCharacterAppearance) {
+            World3D.updateCharacterAppearance(type);
+        }
+    },
+
+    // อัปเดต HUD บนหน้าจอแผนที่ 3D
+    renderHudGroupSelect() {
+        const sel = document.getElementById('hud-group-select');
+        sel.innerHTML = '';
+        GameState.groups.forEach(g => {
+            const opt = document.createElement('option');
+            opt.value = g.id;
+            opt.textContent = `${g.name} (${toThaiNum(g.score)} คะแนน)`;
+            if (g.id === GameState.activeGroupId) opt.selected = true;
+            sel.appendChild(opt);
+        });
+    },
+
+    switchGroup(groupId) {
+        AudioEngine.playClick();
+        GameState.activeGroupId = groupId;
+        GameState.save();
+        this.updateHUD();
+        World3D.updateStageUnlocks();
+    },
+
+    updateHUD() {
+        const active = GameState.getActiveGroup();
+        document.getElementById('hud-group-dot').style.backgroundColor = active.color;
+        document.getElementById('hud-score').textContent = toThaiNum(active.score);
+        const kCount = GameState.getKeyCount(active);
+        document.getElementById('hud-keys-count').textContent = toThaiNum(kCount);
+
+        const iconsBox = document.getElementById('hud-keys-icons');
+        iconsBox.innerHTML = '';
+        active.keys.forEach((hasKey, i) => {
+            const span = document.createElement('span');
+            span.textContent = hasKey ? '🗝️' : '🔒';
+            span.title = `กุญแจด่านที่ ${toThaiNum(i + 1)}`;
+            span.className = hasKey ? 'text-base' : 'text-sm opacity-50';
+            iconsBox.appendChild(span);
+        });
+        this.renderHudGroupSelect();
+    },
+
+    // หน้า ๗: กระดานคะแนน
+    openLeaderboard() {
+        AudioEngine.playClick();
+        this.renderLeaderboard();
+        document.getElementById('screen-leaderboard').classList.remove('hidden');
+    },
+
+    renderLeaderboard() {
+        const list = document.getElementById('leaderboard-list');
+        list.innerHTML = '';
+        const sorted = [...GameState.groups].sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            return GameState.getKeyCount(b) - GameState.getKeyCount(a);
+        });
+
+        sorted.forEach((g, idx) => {
+            const rank = idx + 1;
+            const isCurrent = g.id === GameState.activeGroupId;
+            const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `อันดับ ${toThaiNum(rank)}`;
+            const keysHtml = g.keys.map(k => k ? '🗝️' : '<span class="opacity-25">🗝️</span>').join('');
+
+            const row = document.createElement('div');
+            row.className = `flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl border-2 ${isCurrent ? 'border-indigo-600 bg-indigo-50/90 shadow-md' : 'border-slate-200 bg-white'}`;
+            row.innerHTML = `
+                <div class="flex items-center gap-3 min-w-[200px]">
+                    <div class="w-12 text-center font-display font-bold text-lg text-slate-700">${medal}</div>
+                    <span class="w-5 h-5 rounded-full shrink-0 border-2 border-white shadow" style="background:${g.color}"></span>
+                    <div>
+                        <div class="font-bold text-lg text-slate-900">${g.name} ${isCurrent ? '<span class="text-xs bg-indigo-600 text-white px-2 py-0.5 rounded-full ml-1">กำลังเล่น</span>' : ''}</div>
+                        <div class="text-sm text-slate-500">กุญแจวิเศษ: ${keysHtml} (${toThaiNum(GameState.getKeyCount(g))}/๕)</div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                    <div class="bg-amber-100 border border-amber-300 px-4 py-1.5 rounded-xl font-display font-bold text-xl text-amber-900 mr-2">
+                        ${toThaiNum(g.score)} คะแนน
+                    </div>
+                    <!-- ปุ่มครูปรับคะแนน -->
+                    <button onclick="App.adjustGroupScore(${g.id}, -5)" class="bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold px-2.5 py-1.5 rounded-xl text-sm">-๕</button>
+                    <button onclick="App.adjustGroupScore(${g.id}, 5)" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold px-2.5 py-1.5 rounded-xl text-sm">+๕</button>
+                    <button onclick="App.adjustGroupScore(${g.id}, 10)" class="bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-3 py-1.5 rounded-xl text-sm">+๑๐</button>
+                    <button onclick="App.selectGroupFromLeaderboard(${g.id})" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-sm ml-1">
+                        เล่นกลุ่มนี้
+                    </button>
+                </div>
+            `;
+            list.appendChild(row);
+        });
+    },
+
+    adjustGroupScore(groupId, delta) {
+        AudioEngine.playClick();
+        const g = GameState.groups.find(item => item.id === groupId);
+        if (g) {
+            g.score = Math.max(0, g.score + delta);
+            GameState.save();
+            this.renderLeaderboard();
+            this.updateHUD();
+        }
+    },
+
+    selectGroupFromLeaderboard(groupId) {
+        this.switchGroup(groupId);
+        this.closeModal('screen-leaderboard');
+        if (this.currentScreen !== 'screen-world') {
+            this.navigate('screen-world');
+        }
+    },
+
+    // หน้า ๘: สรุปผลการแข่งขันและมอบถ้วยรางวัล
+    openAwardScreen() {
+        AudioEngine.playWinKey();
+        const sorted = [...GameState.groups].sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            return GameState.getKeyCount(b) - GameState.getKeyCount(a);
+        });
+
+        const topScore = sorted[0].score;
+        const winners = sorted.filter(g => g.score === topScore);
+        const winnerNames = winners.map(w => w.name).join(' และ ');
+        const winnerTitle = winners.length > 1 ? `${winnerNames} (ชนะเลิศร่วมกัน!)` : winnerNames;
+
+        document.getElementById('winner-names').textContent = winnerTitle;
+        document.getElementById('winner-stats').textContent =
+            `คะแนนสูงสุด ${toThaiNum(topScore)} คะแนน • กุญแจวิเศษ ${toThaiNum(GameState.getKeyCount(winners[0]))}/๕ ดอก`;
+
+        const grid = document.getElementById('awards-summary-grid');
+        grid.innerHTML = '';
+        sorted.forEach((g, idx) => {
+            const rank = idx + 1;
+            const card = document.createElement('div');
+            card.className = `flex items-center justify-between p-3 rounded-2xl border-2 ${g.score === topScore ? 'bg-amber-50 border-amber-400' : 'bg-white border-slate-200'}`;
+            card.innerHTML = `
+                <div class="flex items-center gap-2.5">
+                    <span class="font-display font-bold text-indigo-900 w-16">อันดับ ${toThaiNum(rank)}</span>
+                    <span class="w-4 h-4 rounded-full" style="background:${g.color}"></span>
+                    <span class="font-bold text-slate-900">${g.name}</span>
+                </div>
+                <div class="font-bold text-slate-700">
+                    <span class="text-amber-700">${toThaiNum(g.score)} คะแนน</span> • 🗝️ ${toThaiNum(GameState.getKeyCount(g))}/๕
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+
+        document.getElementById('screen-awards').classList.remove('hidden');
+    },
+
+    closeModal(modalId) {
+        AudioEngine.playClick();
+        document.getElementById(modalId).classList.add('hidden');
+    },
+
+    closeKeyReward() {
+        this.closeModal('modal-key-reward');
+        World3D.updateStageUnlocks();
+    },
+
+    confirmReset() {
+        AudioEngine.playClick();
+        document.getElementById('modal-confirm-reset').classList.remove('hidden');
+    },
+
+    executeReset() {
+        AudioEngine.playClick();
+        localStorage.removeItem(GameState.STORAGE_KEY);
+        GameState.activeGroupId = 1;
+        GameState.character = 'boy';
+        GameState.createDefaultGroups();
+        GameState.save();
+        this.closeModal('modal-confirm-reset');
+        this.closeModal('screen-leaderboard');
+        this.closeModal('screen-awards');
+        this.renderGroupSetup();
+        this.updateHUD();
+        World3D.updateStageUnlocks();
+        this.navigate('screen-home');
+    }
+};
+
+/**
+ * ============================================================================
+ * ๖. ระบบคำถาม การจับเวลา และการตรวจคำตอบ (QuizEngine)
+ * ============================================================================
+ */
+const QuizEngine = {
+    isOpen: false,
+    stageId: 1,
+    questions: [],
+    currentIndex: 0,
+    timeLeft: 60,
+    timerInterval: null,
+    timerPaused: false,
+    teacherAnsVisible: false,
+    firstAttemptMade: false,
+    questionSolved: false,
+    currentOrderList: [], // สำหรับข้อสอบเรียงคำด่าน ๒
+
+    startStageMission(stageOverride) {
+        const stg = stageOverride || World3D.nearbyStage;
+        if (!stg) return;
+
+        AudioEngine.playClick();
+        this.stageId = stg;
+        this.isOpen = true;
+        this.currentIndex = 0;
+
+        // สุ่มคำถาม ๓ ข้อจากคลัง ๑๐ ข้อของด่านนั้นโดยไม่ซ้ำกัน
+        const pool = [...QUESTION_BANK[stg]];
+        for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        this.questions = pool.slice(0, 3);
+
+        const activeGroup = GameState.getActiveGroup();
+        document.getElementById('quiz-stage-badge').textContent = `ด่านที่ ${toThaiNum(stg)}`;
+        document.getElementById('quiz-group-name').textContent = activeGroup.name;
+        document.getElementById('quiz-stage-title').textContent = STAGE_NAMES[stg];
+
+        document.getElementById('screen-quiz').classList.remove('hidden');
+        this.loadQuestion();
+    },
+
+    loadQuestion() {
+        const q = this.questions[this.currentIndex];
+        this.firstAttemptMade = false;
+        this.questionSolved = false;
+        this.teacherAnsVisible = false;
+
+        document.getElementById('teacher-answer-banner').classList.add('hidden');
+        document.getElementById('btn-teacher-ans').textContent = '👁️ เปิดเฉลย (ครู)';
+        document.getElementById('quiz-feedback-box').classList.add('hidden');
+
+        // อัปเดตเลขข้อและจุดแสดงความคืบหน้า
+        document.getElementById('quiz-q-num').textContent = toThaiNum(this.currentIndex + 1);
+        const dots = document.getElementById('quiz-progress-dots').children;
+        for (let i = 0; i < 3; i++) {
+            dots[i].className = `w-8 h-3 rounded-full ${i <= this.currentIndex ? 'bg-indigo-600' : 'bg-slate-300'}`;
+        }
+
+        document.getElementById('quiz-question-text').textContent = q.question;
+
+        const optionsArea = document.getElementById('quiz-options-area');
+        optionsArea.innerHTML = '';
+
+        if (q.type === 'choice') {
+            document.getElementById('teacher-answer-text').textContent =
+                `${['ก', 'ข', 'ค', 'ง'][q.answerIndex]}. ${q.options[q.answerIndex]}`;
+
+            const thaiChoices = ['ก', 'ข', 'ค', 'ง'];
+            const grid = document.createElement('div');
+            grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-3.5';
+
+            q.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.id = `opt-btn-${idx}`;
+                btn.onclick = () => this.submitChoice(idx);
+                btn.className = 'btn-game text-left p-4 md:p-5 rounded-2xl border-4 border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50 flex items-center gap-4 shadow';
+                btn.innerHTML = `
+                    <span class="w-11 h-11 rounded-xl bg-indigo-600 text-white font-display font-bold text-xl flex items-center justify-center shrink-0">
+                        ${thaiChoices[idx]}
+                    </span>
+                    <span class="font-bold text-lg md:text-xl text-slate-900">${optText}</span>
+                `;
+                grid.appendChild(btn);
+            });
+            optionsArea.appendChild(grid);
+        } else if (q.type === 'order') {
+            document.getElementById('teacher-answer-text').textContent = q.correctOrder.join('  ➡️  ');
+            this.currentOrderList = [...q.words];
+            this.renderOrderUI();
+        }
+
+        // เริ่มจับเวลา ๖๐ วินาที
+        this.startTimer(60);
+    },
+
+    // UI สำหรับข้อสอบเรียงลำดับคำศัพท์ (ด่าน ๒) รองรับทั้ง Drag & Drop และปุ่มสลับซ้าย-ขวาสำหรับจอสัมผัส
+    renderOrderUI() {
+        const optionsArea = document.getElementById('quiz-options-area');
+        optionsArea.innerHTML = `
+            <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4 text-center">
+                <p class="text-sky-900 font-bold mb-3">🪨 ลากวางแผ่นหิน หรือกดลูกศร ◀ ▶ เพื่อเรียงลำดับคำศัพท์จากซ้ายไปขวา</p>
+                <div id="order-cards-container" class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-2"></div>
+                <div class="mt-4">
+                    <button onclick="QuizEngine.submitOrder()" class="btn-game bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-xl px-8 py-3 rounded-2xl border-2 border-white">
+                        🌉 ตรวจสอบการเรียงสะพานคำศัพท์
+                    </button>
+                </div>
+            </div>
+        `;
+
+        const container = document.getElementById('order-cards-container');
+        this.currentOrderList.forEach((word, idx) => {
+            const card = document.createElement('div');
+            card.draggable = true;
+            card.dataset.index = idx;
+            card.className = 'draggable-card bg-gradient-to-b from-amber-100 to-amber-200 border-4 border-amber-500 rounded-2xl p-4 shadow-md flex flex-col items-center justify-between gap-2';
+            card.innerHTML = `
+                <span class="text-xs font-bold bg-amber-600 text-white px-2.5 py-0.5 rounded-full">ลำดับที่ ${toThaiNum(idx + 1)}</span>
+                <span class="font-display font-bold text-2xl md:text-3xl text-slate-900 my-1">${word}</span>
+                <div class="flex gap-2 w-full justify-center">
+                    <button type="button" onclick="QuizEngine.moveOrderItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-3 py-1 rounded-lg bg-white border border-amber-400 font-bold text-amber-900 disabled:opacity-30">◀</button>
+                    <button type="button" onclick="QuizEngine.moveOrderItem(${idx}, 1)" ${idx === this.currentOrderList.length - 1 ? 'disabled' : ''} class="px-3 py-1 rounded-lg bg-white border border-amber-400 font-bold text-amber-900 disabled:opacity-30">▶</button>
+                </div>
+            `;
+
+            // รองรับ HTML5 Drag and Drop
+            card.addEventListener('dragstart', e => {
+                card.classList.add('dragging');
+                e.dataTransfer.setData('text/plain', idx);
+            });
+            card.addEventListener('dragend', () => card.classList.remove('dragging'));
+            card.addEventListener('dragover', e => e.preventDefault());
+            card.addEventListener('drop', e => {
+                e.preventDefault();
+                const fromIdx = parseInt(e.dataTransfer.getData('text/plain'));
+                const toIdx = idx;
+                if (fromIdx !== toIdx) {
+                    const moved = this.currentOrderList.splice(fromIdx, 1)[0];
+                    this.currentOrderList.splice(toIdx, 0, moved);
+                    AudioEngine.playClick();
+                    this.renderOrderUI();
+                }
+            });
+
+            container.appendChild(card);
+        });
+    },
+
+    moveOrderItem(index, dir) {
+        const newIdx = index + dir;
+        if (newIdx < 0 || newIdx >= this.currentOrderList.length) return;
+        AudioEngine.playClick();
+        const temp = this.currentOrderList[index];
+        this.currentOrderList[index] = this.currentOrderList[newIdx];
+        this.currentOrderList[newIdx] = temp;
+        this.renderOrderUI();
+    },
+
+    submitChoice(selectedIdx) {
+        if (this.questionSolved) return;
+        const q = this.questions[this.currentIndex];
+        const isCorrect = selectedIdx === q.answerIndex;
+        const btn = document.getElementById(`opt-btn-${selectedIdx}`);
+
+        if (isCorrect) {
+            this.stopTimer();
+            this.questionSolved = true;
+            AudioEngine.playCorrect();
+            btn.className = 'btn-game text-left p-4 md:p-5 rounded-2xl border-4 border-emerald-500 bg-emerald-100 flex items-center gap-4 shadow-lg';
+
+            let pointsEarned = 0;
+            if (!this.firstAttemptMade) {
+                pointsEarned = 10;
+                const active = GameState.getActiveGroup();
+                active.score += 10;
+                GameState.save();
+                App.updateHUD();
+            }
+
+            this.showFeedback(
+                true,
+                pointsEarned > 0 ? '🎉 ถูกต้องยอดเยี่ยม! ได้รับ +๑๐ คะแนน' : '✅ ถูกต้อง! ผ่านข้อนี้แล้ว (ตอบถูกในครั้งถัดไปจึงไม่ได้คะแนนซ้ำ)',
+                q.explanation
+            );
+            World3D.spawnCelebrationParticles();
+        } else {
+            this.firstAttemptMade = true;
+            AudioEngine.playWrong();
+            btn.className = 'text-left p-4 md:p-5 rounded-2xl border-4 border-rose-400 bg-rose-100 flex items-center gap-4 opacity-75';
+            this.showFeedback(
+                false,
+                '❌ ยังไม่ถูกต้อง ลองใหม่อีกครั้งนะ!',
+                'สามารถเลือกคำตอบใหม่ได้จนกว่าจะถูกต้องเพื่อผ่านภารกิจ (การลองใหม่จะไม่ได้คะแนนซ้ำ)'
+            );
+        }
+    },
+
+    submitOrder() {
+        if (this.questionSolved) return;
+        const q = this.questions[this.currentIndex];
+        const isCorrect = this.currentOrderList.every((w, i) => w === q.correctOrder[i]);
+
+        if (isCorrect) {
+            this.stopTimer();
+            this.questionSolved = true;
+            AudioEngine.playCorrect();
+
+            let pointsEarned = 0;
+            if (!this.firstAttemptMade) {
+                pointsEarned = 10;
+                const active = GameState.getActiveGroup();
+                active.score += 10;
+                GameState.save();
+                App.updateHUD();
+            }
+
+            this.showFeedback(
+                true,
+                pointsEarned > 0 ? '🌉 เรียงสะพานสำเร็จ! ได้รับ +๑๐ คะแนน' : '✅ เรียงลำดับถูกต้องแล้ว!',
+                q.explanation
+            );
+            World3D.spawnCelebrationParticles();
+        } else {
+            this.firstAttemptMade = true;
+            AudioEngine.playWrong();
+            this.showFeedback(
+                false,
+                '❌ ลำดับคำศัพท์ยังไม่ถูกต้อง ลองสลับแผ่นหินใหม่อีกครั้ง!',
+                'คำแนะนำ: ดูพยัญชนะต้นตัวแรกตามลำดับ ก - ฮ หากพยัญชนะต้นเหมือนกันให้ดูลำดับรูปสระ'
+            );
+        }
+    },
+
+    showFeedback(isSuccess, title, explanation) {
+        const box = document.getElementById('quiz-feedback-box');
+        const titleEl = document.getElementById('quiz-feedback-title');
+        const expEl = document.getElementById('quiz-feedback-explanation');
+        const nextBtn = document.getElementById('btn-quiz-next');
+
+        box.classList.remove('hidden');
+        if (isSuccess) {
+            box.className = 'rounded-2xl p-5 border-4 border-emerald-500 bg-emerald-50 text-emerald-950 space-y-2';
+            titleEl.className = 'text-2xl font-display font-bold text-emerald-700';
+            nextBtn.classList.remove('hidden');
+            nextBtn.textContent = this.currentIndex < 2 ? 'ข้อถัดไป ➡️' : 'รับกุญแจวิเศษ! 🗝️';
+        } else {
+            box.className = 'rounded-2xl p-5 border-4 border-rose-400 bg-rose-50 text-rose-950 space-y-2';
+            titleEl.className = 'text-2xl font-display font-bold text-rose-700';
+            nextBtn.classList.add('hidden');
+        }
+        titleEl.textContent = title;
+        expEl.textContent = explanation;
+    },
+
+    nextQuestion() {
+        AudioEngine.playClick();
+        if (this.currentIndex < 2) {
+            this.currentIndex++;
+            this.loadQuestion();
+        } else {
+            // ผ่านครบ ๓ ข้อในด่านนี้ -> มอบกุญแจวิเศษ!
+            this.completeStage();
+        }
+    },
+
+    completeStage() {
+        this.closeQuiz();
+        const active = GameState.getActiveGroup();
+        const stageIdx = this.stageId - 1;
+        const alreadyHadKey = active.keys[stageIdx];
+
+        active.keys[stageIdx] = true;
+        GameState.save();
+        App.updateHUD();
+        World3D.updateStageUnlocks();
+        World3D.spawnCelebrationParticles();
+        AudioEngine.playWinKey();
+
+        const msg = alreadyHadKey
+            ? `${active.name} ผ่านภารกิจ${STAGE_NAMES[this.stageId]}อีกครั้ง! (มีกุญแจด่านนี้ครบแล้ว)`
+            : `${active.name} ได้รับกุญแจวิเศษประจำ${STAGE_NAMES[this.stageId]}! (สะสมครบ ${toThaiNum(GameState.getKeyCount(active))}/๕ ดอก)`;
+        document.getElementById('key-reward-msg').textContent = msg;
+        document.getElementById('modal-key-reward').classList.remove('hidden');
+    },
+
+    // ระบบจับเวลา ๖๐ วินาที
+    startTimer(seconds) {
+        this.stopTimer();
+        this.timeLeft = seconds;
+        this.timerPaused = false;
+        document.getElementById('btn-timer-toggle').textContent = '⏸️ หยุดเวลา';
+        this.updateTimerDisplay();
+
+        this.timerInterval = setInterval(() => {
+            if (this.timerPaused || this.questionSolved) return;
+            this.timeLeft--;
+            this.updateTimerDisplay();
+
+            if (this.timeLeft <= 10 && this.timeLeft > 0) {
+                AudioEngine.playTick();
+            }
+
+            if (this.timeLeft <= 0) {
+                this.stopTimer();
+                this.firstAttemptMade = true; // หมดเวลาแล้วไม่ได้คะแนนข้อนี้
+                AudioEngine.playWrong();
+                const q = this.questions[this.currentIndex];
+                this.showFeedback(
+                    false,
+                    '⏰ หมดเวลา! (ไม่ได้คะแนนในข้อนี้)',
+                    `คุณครูสามารถกดปุ่ม "+๑๐ วิ" เพื่อต่อเวลา หรือให้นักเรียนลองตอบให้ถูกเพื่อผ่านไปข้อถัดไปได้ (${q.explanation})`
+                );
+            }
+        }, 1000);
+    },
+
+    stopTimer() {
+        if (this.timerInterval) {
+            clearInterval(this.timerInterval);
+            this.timerInterval = null;
+        }
+    },
+
+    toggleTimer() {
+        AudioEngine.playClick();
+        this.timerPaused = !this.timerPaused;
+        document.getElementById('btn-timer-toggle').textContent = this.timerPaused ? '▶️ เริ่มเวลาต่อ' : '⏸️ หยุดเวลา';
+    },
+
+    adjustTime(delta) {
+        AudioEngine.playClick();
+        this.timeLeft = Math.max(0, this.timeLeft + delta);
+        this.updateTimerDisplay();
+    },
+
+    updateTimerDisplay() {
+        const el = document.getElementById('quiz-timer');
+        const box = document.getElementById('timer-box');
+        el.textContent = toThaiNum(this.timeLeft);
+        if (this.timeLeft <= 10) {
+            box.className = 'bg-rose-600 text-white font-display font-bold text-xl md:text-2xl px-4 py-1 rounded-xl flex items-center gap-1.5 animate-pulse';
+        } else {
+            box.className = 'bg-white text-indigo-950 font-display font-bold text-xl md:text-2xl px-4 py-1 rounded-xl flex items-center gap-1.5';
+        }
+    },
+
+    toggleTeacherAnswer() {
+        AudioEngine.playClick();
+        this.teacherAnsVisible = !this.teacherAnsVisible;
+        const banner = document.getElementById('teacher-answer-banner');
+        const btn = document.getElementById('btn-teacher-ans');
+        if (this.teacherAnsVisible) {
+            banner.classList.remove('hidden');
+            btn.textContent = '🙈 ซ่อนเฉลย';
+        } else {
+            banner.classList.add('hidden');
+            btn.textContent = '👁️ เปิดเฉลย (ครู)';
+        }
+    },
+
+    closeQuiz() {
+        this.stopTimer();
+        this.isOpen = false;
+        document.getElementById('screen-quiz').classList.add('hidden');
+    }
+};
+
+/**
+ * ============================================================================
+ * ๗. โลกผจญภัย 3D ด้วย Three.js (ฉาก ๕ ด่าน ตัวละคร กล้อง การชน และเอฟเฟกต์)
+ * ============================================================================
+ */
+const World3D = {
+    scene: null,
+    camera: null,
+    renderer: null,
+    player: null,
+    playerParts: {},
+    npcs: [],
+    colliders: [],
+    floatingObjects: [],
+    bridgeStones: [],
+    castleDoor: null,
+    particles: [],
+
+    // สถานะการเคลื่อนที่ของตัวละคร
+    pos: new THREE.Vector3(0, 0, 28),
+    velY: 0,
+    isGrounded: true,
+    rotY: Math.PI,
+    walkCycle: 0,
+    nearbyStage: null,
+
+    // การควบคุมและมุมกล้อง
+    keys: {},
+    camYaw: 0,
+    isDraggingMouse: false,
+    prevMouseX: 0,
+
+    init() {
+        const canvas = document.getElementById('game-canvas');
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x7dd3fc);
+        this.scene.fog = new THREE.FogExp2(0x7dd3fc, 0.0085);
+
+        this.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 300);
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        this.setupLights();
+        this.buildEnvironment();
+        this.buildPlayer();
+        this.setupControls();
+        this.updateStageUnlocks();
+
+        window.addEventListener('resize', () => this.onResize());
+    },
+
+    setupLights() {
+        const hemi = new THREE.HemisphereLight(0xffffff, 0x4ade80, 0.85);
+        hemi.position.set(0, 50, 0);
+        this.scene.add(hemi);
+
+        const dir = new THREE.DirectionalLight(0xfffbeb, 1.0);
+        dir.position.set(35, 60, 40);
+        dir.castShadow = true;
+        dir.shadow.mapSize.width = 1024;
+        dir.shadow.mapSize.height = 1024;
+        dir.shadow.camera.near = 1;
+        dir.shadow.camera.far = 160;
+        const d = 55;
+        dir.shadow.camera.left = -d;
+        dir.shadow.camera.right = d;
+        dir.shadow.camera.top = d;
+        dir.shadow.camera.bottom = -d;
+        this.scene.add(dir);
+    },
+
+    // สร้างป้ายข้อความ 3D ด้วย CanvasTexture
+    createTextSign(text, bgColor = '#1e1b4b', textColor = '#fde047') {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bgColor;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 492, 108, 30);
+        ctx.fill();
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.font = 'bold 42px Sarabun, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 256, 66);
+
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(7.5, 1.9, 1);
+        return sprite;
+    },
+
+    buildEnvironment() {
+        // พื้นหญ้าสีเขียวสดใส
+        const groundGeo = new THREE.CylinderGeometry(85, 85, 2, 48);
+        const groundMat = new THREE.MeshLambertMaterial({ color: 0x4ade80 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.position.y = -1;
+        ground.receiveShadow = true;
+        this.scene.add(ground);
+
+        // ทางเดินหินสีครีมทอดยาวจากจุดเริ่มต้นไปยังปราสาท
+        const pathGeo = new THREE.BoxGeometry(5, 0.12, 68);
+        const pathMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+        const path = new THREE.Mesh(pathGeo, pathMat);
+        path.position.set(0, 0.05, -2);
+        path.receiveShadow = true;
+        this.scene.add(path);
+
+        // แม่น้ำสีฟ้าใสพาดผ่านกลางแผนที่ (ด่านที่ ๒)
+        const riverGeo = new THREE.BoxGeometry(160, 0.25, 9);
+        const riverMat = new THREE.MeshPhongMaterial({ color: 0x0ea5e9, shininess: 80 });
+        const river = new THREE.Mesh(riverGeo, riverMat);
+        river.position.set(0, 0.08, -2);
+        this.scene.add(river);
+
+        // ---------------- ด่านที่ ๑: ประตูแห่งตัวอักษร (z = 16) ----------------
+        this.buildStage1Gate(0, 16);
+
+        // ---------------- ด่านที่ ๒: สะพานเรียงคำ (z = -2) ----------------
+        this.buildStage2Bridge(0, -2);
+
+        // ---------------- ด่านที่ ๓: ป่าแห่งคำอ่าน (x = -18, z = -15) ----------------
+        this.buildStage3Forest(-18, -15);
+
+        // ---------------- ด่านที่ ๔: ถ้ำปริศนาความหมาย (x = 18, z = -15) ----------------
+        this.buildStage4Cave(18, -15);
+
+        // ---------------- ด่านที่ ๕: ปราสาทนักสืบพจนานุกรม (x = 0, z = -34) ----------------
+        this.buildStage5Castle(0, -34);
+
+        // ตกแต่งต้นไม้การ์ตูนและก้อนเมฆรอบแผนที่
+        this.buildDecorations();
+    },
+
+    buildStage1Gate(x, z) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+
+        const pillarMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+        const roofMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+
+        const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(1.8, 7, 1.8), pillarMat);
+        leftPillar.position.set(-4, 3.5, 0);
+        leftPillar.castShadow = true;
+        group.add(leftPillar);
+        this.addBoxCollider(x - 4, z, 2.0, 2.0);
+
+        const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(1.8, 7, 1.8), pillarMat);
+        rightPillar.position.set(4, 3.5, 0);
+        rightPillar.castShadow = true;
+        group.add(rightPillar);
+        this.addBoxCollider(x + 4, z, 2.0, 2.0);
+
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(11, 1.5, 2.2), roofMat);
+        topBeam.position.set(0, 7.2, 0);
+        topBeam.castShadow = true;
+        group.add(topBeam);
+
+        // ตัวอักษรไทย 3D ลอยอยู่เหนือประตู (ก ข ค)
+        const letters = ['ก', 'ข', 'ค'];
+        letters.forEach((char, idx) => {
+            const badge = this.createTextSign(char, '#dc2626', '#ffffff');
+            badge.scale.set(2.2, 2.2, 1);
+            badge.position.set((idx - 1) * 2.6, 9.2, 0);
+            group.add(badge);
+            this.floatingObjects.push({ obj: badge, baseY: 9.2, phase: idx });
+        });
+
+        const sign = this.createTextSign('ด่านที่ ๑ ประตูแห่งตัวอักษร', '#78350f', '#fde047');
+        sign.position.set(0, 11.2, 0);
+        group.add(sign);
+
+        this.scene.add(group);
+        this.createGuardianNPC(1, x + 2.8, z + 2.5, 0xf59e0b, 'ผู้พิทักษ์ด่านที่ ๑');
+    },
+
+    buildStage2Bridge(x, z) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+
+        // แผ่นหินสะพาน ๔ แผ่น
+        for (let i = 0; i < 4; i++) {
+            const stone = new THREE.Mesh(
+                new THREE.BoxGeometry(4.2, 0.45, 2.0),
+                new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+            );
+            const sz = 3.2 - i * 2.15;
+            stone.position.set(0, 0.25, sz);
+            stone.receiveShadow = true;
+            group.add(stone);
+            this.bridgeStones.push({ mesh: stone, baseY: 0.25, idx: i });
+        }
+
+        const sign = this.createTextSign('ด่านที่ ๒ สะพานเรียงคำ', '#0369a1', '#ffffff');
+        sign.position.set(0, 5.2, 0);
+        group.add(sign);
+
+        this.scene.add(group);
+        this.createGuardianNPC(2, x - 3.2, z + 5.2, 0x0284c7, 'ผู้พิทักษ์ด่านที่ ๒');
+    },
+
+    buildStage3Forest(x, z) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+
+        // ต้นไม้พูดได้ขนาดใหญ่
+        const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.4, 2.0, 5.5, 12),
+            new THREE.MeshLambertMaterial({ color: 0x78350f })
+        );
+        trunk.position.y = 2.75;
+        trunk.castShadow = true;
+        group.add(trunk);
+        this.addBoxCollider(x, z, 3.2, 3.2);
+
+        const leaves = new THREE.Mesh(
+            new THREE.SphereGeometry(4.2, 16, 16),
+            new THREE.MeshLambertMaterial({ color: 0x16a34a })
+        );
+        leaves.position.y = 7.2;
+        leaves.castShadow = true;
+        group.add(leaves);
+
+        // เห็ดเรืองแสงรอบป่า
+        const mushroomColors = [0xf43f5e, 0xa855f7, 0xfacc15];
+        for (let i = 0; i < 5; i++) {
+            const angle = (i / 5) * Math.PI * 2;
+            const mx = Math.cos(angle) * 4.5;
+            const mz = Math.sin(angle) * 4.5;
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.8, 8), new THREE.MeshLambertMaterial({ color: 0xfef3c7 }));
+            stem.position.set(mx, 0.4, mz);
+            const cap = new THREE.Mesh(
+                new THREE.ConeGeometry(0.8, 0.7, 12),
+                new THREE.MeshPhongMaterial({ color: mushroomColors[i % 3], emissive: mushroomColors[i % 3], emissiveIntensity: 0.35 })
+            );
+            cap.position.set(mx, 0.95, mz);
+            group.add(stem, cap);
+        }
+
+        const sign = this.createTextSign('ด่านที่ ๓ ป่าแห่งคำอ่าน', '#14532d', '#86efac');
+        sign.position.set(0, 11.8, 0);
+        group.add(sign);
+
+        this.scene.add(group);
+        this.createGuardianNPC(3, x + 3.2, z + 3.2, 0x10b981, 'ผู้พิทักษ์ด่านที่ ๓');
+    },
+
+    buildStage4Cave(x, z) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+
+        // ภูเขาคริสตัล
+        const mountain = new THREE.Mesh(
+            new THREE.ConeGeometry(6.5, 10, 7),
+            new THREE.MeshLambertMaterial({ color: 0x475569 })
+        );
+        mountain.position.y = 5;
+        mountain.castShadow = true;
+        group.add(mountain);
+        this.addBoxCollider(x, z, 7.5, 7.5);
+
+        // ปากถ้ำสีม่วงคริสตัล
+        const entrance = new THREE.Mesh(
+            new THREE.BoxGeometry(3.2, 3.6, 2),
+            new THREE.MeshLambertMaterial({ color: 0x1e1b4b })
+        );
+        entrance.position.set(0, 1.8, 4.2);
+        group.add(entrance);
+
+        // หีบสมบัติหน้าถ้ำ
+        const chest = new THREE.Mesh(
+            new THREE.BoxGeometry(1.6, 1.1, 1.1),
+            new THREE.MeshPhongMaterial({ color: 0xd97706, emissive: 0xf59e0b, emissiveIntensity: 0.25 })
+        );
+        chest.position.set(-2.5, 0.55, 5.2);
+        group.add(chest);
+
+        const sign = this.createTextSign('ด่านที่ ๔ ถ้ำปริศนาความหมาย', '#4c1d95', '#e9d5ff');
+        sign.position.set(0, 11.2, 0);
+        group.add(sign);
+
+        this.scene.add(group);
+        this.createGuardianNPC(4, x - 3.0, z + 5.8, 0x8b5cf6, 'ผู้พิทักษ์ด่านที่ ๔');
+    },
+
+    buildStage5Castle(x, z) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+
+        const wallMat = new THREE.MeshLambertMaterial({ color: 0xfef08a });
+        const roofMat = new THREE.MeshLambertMaterial({ color: 0xe11d48 });
+
+        // ตัวปราสาทหลัก
+        const mainKeep = new THREE.Mesh(new THREE.BoxGeometry(12, 9, 8), wallMat);
+        mainKeep.position.y = 4.5;
+        mainKeep.castShadow = true;
+        group.add(mainKeep);
+        this.addBoxCollider(x, z, 12.2, 8.2);
+
+        // หอคอยซ้าย-ขวา
+        [-6.5, 6.5].forEach(tx => {
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.3, 12, 16), wallMat);
+            tower.position.set(tx, 6, 1);
+            tower.castShadow = true;
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4, 16), roofMat);
+            cone.position.set(tx, 14, 1);
+            group.add(tower, cone);
+        });
+
+        // ประตูปราสาท
+        this.castleDoor = new THREE.Mesh(
+            new THREE.BoxGeometry(3.6, 4.8, 0.6),
+            new THREE.MeshLambertMaterial({ color: 0x78350f })
+        );
+        this.castleDoor.position.set(0, 2.4, 4.1);
+        group.add(this.castleDoor);
+
+        const sign = this.createTextSign('ด่านที่ ๕ ปราสาทนักสืบพจนานุกรม', '#881337', '#fde047');
+        sign.position.set(0, 16.2, 0);
+        group.add(sign);
+
+        this.scene.add(group);
+        this.createGuardianNPC(5, x + 3.2, z + 6.2, 0xe11d48, 'ผู้พิทักษ์ด่านที่ ๕');
+    },
+
+    buildDecorations() {
+        // ต้นไม้ประกอบฉาก
+        const treeSpots = [
+            [-14, 22], [14, 22], [-22, 10], [22, 10],
+            [-28, -26], [28, -26], [-12, -32], [12, -32]
+        ];
+        treeSpots.forEach(([tx, tz]) => {
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 2.5, 8), new THREE.MeshLambertMaterial({ color: 0x92400e }));
+            trunk.position.set(tx, 1.25, tz);
+            const crown = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.5, 10), new THREE.MeshLambertMaterial({ color: 0x22c55e }));
+            crown.position.set(tx, 4.2, tz);
+            crown.castShadow = true;
+            this.scene.add(trunk, crown);
+            this.addBoxCollider(tx, tz, 1.6, 1.6);
+        });
+
+        // ก้อนเมฆบนท้องฟ้า
+        for (let i = 0; i < 8; i++) {
+            const cloud = new THREE.Mesh(
+                new THREE.SphereGeometry(3.5, 10, 10),
+                new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
+            );
+            cloud.scale.set(1.8, 0.7, 1.1);
+            cloud.position.set(-45 + i * 13, 24 + (i % 3) * 3, -25 + (i % 2) * 20);
+            this.scene.add(cloud);
+            this.floatingObjects.push({ obj: cloud, baseY: cloud.position.y, phase: i * 0.7 });
+        }
+    },
+
+    createGuardianNPC(stageId, x, z, robeColor, label) {
+        const npcGroup = new THREE.Group();
+        npcGroup.position.set(x, 0, z);
+
+        // ลำตัวผู้พิทักษ์
+        const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.65, 0.85, 1.8, 12),
+            new THREE.MeshLambertMaterial({ color: robeColor })
+        );
+        body.position.y = 0.9;
+        body.castShadow = true;
+
+        // ศีรษะ
+        const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.6, 14, 14),
+            new THREE.MeshLambertMaterial({ color: 0xfde68a })
+        );
+        head.position.y = 2.15;
+
+        // วงแหวนแสงบนพื้นแสดงจุดรับภารกิจ
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(1.2, 1.55, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.08;
+
+        const sign = this.createTextSign(label, '#1e293b', '#fde047');
+        sign.scale.set(4.5, 1.15, 1);
+        sign.position.y = 3.4;
+
+        npcGroup.add(body, head, ring, sign);
+        this.scene.add(npcGroup);
+        this.npcs.push({ stageId, group: npcGroup, x, z, label });
+    },
+
+    addBoxCollider(x, z, w, d) {
+        this.colliders.push({
+            minX: x - w / 2,
+            maxX: x + w / 2,
+            minZ: z - d / 2,
+            maxZ: z + d / 2
+        });
+    },
+
+    // สร้างตัวละครนักสำรวจ 3D (เด็กชาย/เด็กหญิง)
+    buildPlayer() {
+        this.player = new THREE.Group();
+        this.player.position.copy(this.pos);
+
+        const bodyMat = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+        const skinMat = new THREE.MeshLambertMaterial({ color: 0xfed7aa });
+        const hatMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.55), bodyMat);
+        torso.position.y = 1.25;
+        torso.castShadow = true;
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), skinMat);
+        head.position.y = 2.15;
+        head.castShadow = true;
+
+        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 0.35, 16), hatMat);
+        hat.position.y = 2.55;
+
+        // แขนซ้าย-ขวา
+        const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.85, 0.28), skinMat);
+        leftArm.position.set(-0.62, 1.25, 0);
+        const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.85, 0.28), skinMat);
+        rightArm.position.set(0.62, 1.25, 0);
+
+        // ขาซ้าย-ขวา
+        const legMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+        const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.75, 0.35), legMat);
+        leftLeg.position.set(-0.24, 0.38, 0);
+        const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.75, 0.35), legMat);
+        rightLeg.position.set(0.24, 0.38, 0);
+
+        this.playerParts = { torso, head, hat, leftArm, rightArm, leftLeg, rightLeg };
+        this.player.add(torso, head, hat, leftArm, rightArm, leftLeg, rightLeg);
+        this.scene.add(this.player);
+    },
+
+    updateCharacterAppearance(type) {
+        if (!this.playerParts.torso) return;
+        if (type === 'boy') {
+            this.playerParts.torso.material.color.setHex(0x0284c7); // เสื้อสีฟ้า
+            this.playerParts.hat.material.color.setHex(0xf59e0b);   // หมวกเหลืองอำพัน
+        } else {
+            this.playerParts.torso.material.color.setHex(0xec4899); // เสื้อสีชมพู
+            this.playerParts.hat.material.color.setHex(0xa855f7);   // หมวกสีม่วงน่ารัก
+        }
+    },
+
+    setupControls() {
+        window.addEventListener('keydown', e => {
+            this.keys[e.code] = true;
+            if (e.code === 'Space' && App.currentScreen === 'screen-world' && !QuizEngine.isOpen) {
+                e.preventDefault();
+                this.jump();
+            }
+        });
+        window.addEventListener('keyup', e => {
+            this.keys[e.code] = false;
+        });
+
+        // เชื่อมปุ่ม D-Pad บนหน้าจอ (รองรับทั้ง Mouse และ Touch)
+        const bindDpad = (btnId, keyCode) => {
+            const btn = document.getElementById(btnId);
+            const press = e => { e.preventDefault(); this.keys[keyCode] = true; btn.classList.add('active'); };
+            const release = e => { e.preventDefault(); this.keys[keyCode] = false; btn.classList.remove('active'); };
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release);
+        };
+        bindDpad('btn-up', 'ArrowUp');
+        bindDpad('btn-down', 'ArrowDown');
+        bindDpad('btn-left', 'ArrowLeft');
+        bindDpad('btn-right', 'ArrowRight');
+
+        // หมุนกล้องด้วยการลากเมาส์บน Canvas
+        const canvas = document.getElementById('game-canvas');
+        canvas.addEventListener('mousedown', e => {
+            this.isDraggingMouse = true;
+            this.prevMouseX = e.clientX;
+        });
+        window.addEventListener('mouseup', () => { this.isDraggingMouse = false; });
+        window.addEventListener('mousemove', e => {
+            if (this.isDraggingMouse && App.currentScreen === 'screen-world' && !QuizEngine.isOpen) {
+                const dx = e.clientX - this.prevMouseX;
+                this.camYaw -= dx * 0.006;
+                this.prevMouseX = e.clientX;
+            }
+        });
+    },
+
+    jump() {
+        if (this.isGrounded && !QuizEngine.isOpen) {
+            this.velY = 0.24;
+            this.isGrounded = false;
+            AudioEngine.playJump();
+        }
+    },
+
+    teleportToStage(stageId) {
+        AudioEngine.playClick();
+        const coords = {
+            1: [0, 20],
+            2: [0, 4.5],
+            3: [-14.5, -11.5],
+            4: [14.5, -9],
+            5: [0, -25]
+        };
+        const [tx, tz] = coords[stageId] || [0, 28];
+        this.pos.set(tx, 0, tz);
+        this.player.position.copy(this.pos);
+    },
+
+    updateStageUnlocks() {
+        const active = GameState.getActiveGroup();
+        // ด่าน ๒: ถ้าผ่านด่าน ๒ แล้ว แผ่นหินสะพานจะเรืองแสงสีทองเชื่อมต่อสนิท
+        const stage2Passed = active.keys[1];
+        this.bridgeStones.forEach(s => {
+            s.mesh.material.color.setHex(stage2Passed ? 0xfde047 : 0xe2e8f0);
+        });
+
+        // ด่าน ๕: ถ้าผ่านด่าน ๕ แล้ว เปิดประตูปราสาท
+        if (this.castleDoor) {
+            this.castleDoor.visible = !active.keys[4];
+        }
+    },
+
+    spawnCelebrationParticles() {
+        const colors = [0xfacc15, 0x38bdf8, 0xf43f5e, 0x4ade80, 0xc084fc];
+        for (let i = 0; i < 35; i++) {
+            const p = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.28, 0),
+                new THREE.MeshBasicMaterial({ color: colors[i % colors.length] })
+            );
+            p.position.set(this.pos.x, this.pos.y + 2.5, this.pos.z);
+            this.scene.add(p);
+            this.particles.push({
+                mesh: p,
+                vx: (Math.random() - 0.5) * 0.35,
+                vy: Math.random() * 0.35 + 0.15,
+                vz: (Math.random() - 0.5) * 0.35,
+                life: 60
+            });
+        }
+    },
+
+    checkCollision(nx, nz) {
+        // ขอบเขตแผนที่วงกลม
+        if (Math.hypot(nx, nz) > 58) return true;
+
+        // ป้องกันตกแม่น้ำ (z ระหว่าง -5.8 ถึง 2.2 ยกเว้นบริเวณสะพาน x ระหว่าง -2.3 ถึง 2.3)
+        if (nz > -5.8 && nz < 2.2) {
+            if (nx < -2.3 || nx > 2.3) return true;
+        }
+
+        // ชนสิ่งกีดขวาง AABB
+        const r = 0.65;
+        for (const box of this.colliders) {
+            if (nx + r > box.minX && nx - r < box.maxX && nz + r > box.minZ && nz - r < box.maxZ) {
+                return true;
+            }
+        }
+        return false;
+    },
+
+    update() {
+        const time = performance.now() * 0.002;
+
+        // แอนิเมชันวัตถุลอยตัว
+        this.floatingObjects.forEach(item => {
+            item.obj.position.y = item.baseY + Math.sin(time + item.phase) * 0.35;
+        });
+
+        // แอนิเมชันอนุภาคฉลอง
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const pt = this.particles[i];
+            pt.mesh.position.x += pt.vx;
+            pt.mesh.position.y += pt.vy;
+            pt.mesh.position.z += pt.vz;
+            pt.vy -= 0.012;
+            pt.mesh.rotation.x += 0.1;
+            pt.life--;
+            if (pt.life <= 0) {
+                this.scene.remove(pt.mesh);
+                this.particles.splice(i, 1);
+            }
+        }
+
+        // หากอยู่ในหน้าแรก ให้กล้องหมุนชมโลก 3D สวยงาม
+        if (App.currentScreen !== 'screen-world') {
+            this.camera.position.set(Math.sin(time * 0.25) * 36, 18, Math.cos(time * 0.25) * 36);
+            this.camera.lookAt(0, 4, -8);
+            return;
+        }
+
+        // หยุดการเคลื่อนที่ของตัวละครขณะเปิดหน้าต่างคำถาม
+        if (!QuizEngine.isOpen) {
+            let moveForward = 0;
+            let moveRight = 0;
+            if (this.keys['KeyW'] || this.keys['ArrowUp']) moveForward += 1;
+            if (this.keys['KeyS'] || this.keys['ArrowDown']) moveForward -= 1;
+            if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveRight -= 1;
+            if (this.keys['KeyD'] || this.keys['ArrowRight']) moveRight += 1;
+
+            const speed = 0.22;
+            if (moveForward !== 0 || moveRight !== 0) {
+                const forwardVec = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+                const rightVec = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
+                const dir = new THREE.Vector3()
+                    .addScaledVector(forwardVec, moveForward)
+                    .addScaledVector(rightVec, moveRight)
+                    .normalize();
+
+                const nextX = this.pos.x + dir.x * speed;
+                const nextZ = this.pos.z + dir.z * speed;
+
+                if (!this.checkCollision(nextX, this.pos.z)) this.pos.x = nextX;
+                if (!this.checkCollision(this.pos.x, nextZ)) this.pos.z = nextZ;
+
+                this.rotY = Math.atan2(dir.x, dir.z);
+                this.walkCycle += 0.22;
+
+                // แกว่งแขนและขาขณะเดิน
+                this.playerParts.leftLeg.rotation.x = Math.sin(this.walkCycle) * 0.65;
+                this.playerParts.rightLeg.rotation.x = -Math.sin(this.walkCycle) * 0.65;
+                this.playerParts.leftArm.rotation.x = -Math.sin(this.walkCycle) * 0.55;
+                this.playerParts.rightArm.rotation.x = Math.sin(this.walkCycle) * 0.55;
+            } else {
+                this.playerParts.leftLeg.rotation.x = 0;
+                this.playerParts.rightLeg.rotation.x = 0;
+                this.playerParts.leftArm.rotation.x = 0;
+                this.playerParts.rightArm.rotation.x = 0;
+            }
+
+            // แรงโน้มถ่วงและการกระโดด
+            this.pos.y += this.velY;
+            if (this.pos.y > 0) {
+                this.velY -= 0.014;
+            } else {
+                this.pos.y = 0;
+                this.velY = 0;
+                this.isGrounded = true;
+            }
+        }
+
+        this.player.position.copy(this.pos);
+        this.player.rotation.y = this.rotY;
+
+        // มุมกล้องบุคคลที่สามติดตามตัวละครอย่างนุ่มนวล
+        const camDist = 11.5;
+        const camHeight = 6.2;
+        const targetCamX = this.pos.x + Math.sin(this.camYaw) * camDist;
+        const targetCamZ = this.pos.z + Math.cos(this.camYaw) * camDist;
+        this.camera.position.lerp(new THREE.Vector3(targetCamX, this.pos.y + camHeight, targetCamZ), 0.12);
+        this.camera.lookAt(this.pos.x, this.pos.y + 2.0, this.pos.z);
+
+        // ตรวจสอบระยะห่างจากผู้พิทักษ์ด่านทั้ง ๕
+        let foundStage = null;
+        for (const npc of this.npcs) {
+            const dist = Math.hypot(this.pos.x - npc.x, this.pos.z - npc.z);
+            if (dist < 4.5) {
+                foundStage = npc.stageId;
+                break;
+            }
+        }
+
+        const promptEl = document.getElementById('interaction-prompt');
+        const zoneEl = document.getElementById('hud-zone-name');
+        if (foundStage) {
+            this.nearbyStage = foundStage;
+            promptEl.classList.remove('hidden');
+            document.getElementById('interaction-text').textContent = `เริ่มภารกิจ: ${STAGE_NAMES[foundStage]}`;
+            zoneEl.textContent = STAGE_NAMES[foundStage];
+        } else {
+            this.nearbyStage = null;
+            promptEl.classList.add('hidden');
+            zoneEl.textContent = 'ลานผจญภัยดินแดนแห่งคำศัพท์';
+        }
+    },
+
+    onResize() {
+        this.camera.aspect = window.innerWidth / window.innerHeight;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+};
+
+/**
+ * ============================================================================
+ * ๘. เริ่มต้นการทำงานทั้งหมดเมื่อโหลดหน้าเว็บเสร็จสมบูรณ์
+ * ============================================================================
+ */
+function animate() {
+    requestAnimationFrame(animate);
+    World3D.update();
+    World3D.renderer.render(World3D.scene, World3D.camera);
+}
+
+window.onload = function () {
+    App.init();
+    World3D.init();
+    animate();
+};
+</script>
+</body>
+</html>
